@@ -1268,6 +1268,85 @@ html[data-mode="admin"] .mobnav button{
 html[data-mode="admin"] .body.enter{animation:none;}
 html[data-mode="admin"] .top .ops-badge{max-width:min(220px,40vw); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
 
+/* Agent studio — Assistant layout */
+.ag-head{display:flex; align-items:flex-start; justify-content:space-between; gap:16px; margin-bottom:4px; flex-wrap:wrap;}
+.ag-head .title-row{display:flex; align-items:center; gap:10px; flex-wrap:wrap;}
+.ag-head .entity-name{font-size:22px; margin:0;}
+.ag-id{font-family:var(--mono); font-size:11.5px; color:var(--faint); font-weight:500;}
+.ag-tabs{
+  display:flex; align-items:center; gap:2px; border-bottom:1px solid var(--line);
+  margin:12px 0 20px; overflow-x:auto; scrollbar-width:none;
+}
+.ag-tabs::-webkit-scrollbar{display:none;}
+.ag-tabs .tab{
+  height:40px; padding:0 14px; border:0; border-radius:0; background:transparent;
+  color:var(--mut); font-weight:600; font-size:13.5px; position:relative;
+}
+.ag-tabs .tab.on{color:var(--ink);}
+.ag-tabs .tab.on::after{
+  content:""; position:absolute; left:10px; right:10px; bottom:-1px; height:2px;
+  background:var(--ok); border-radius:2px 2px 0 0;
+}
+.ag-tabs .grow{flex:1;}
+.ag-kpi{
+  display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-bottom:16px;
+}
+@media (max-width:720px){ .ag-kpi{grid-template-columns:1fr;} }
+.ag-kpi .block .k{font-size:12px; color:var(--mut); font-weight:500;}
+.ag-kpi .block .v{font-size:20px; font-weight:700; letter-spacing:-.02em; margin:4px 0 10px; font-family:var(--display);}
+.stack-bar{
+  display:flex; height:8px; border-radius:99px; overflow:hidden; background:var(--line);
+}
+.stack-bar i{display:block; height:100%;}
+.stack-bar .stt{background:#F59E0B;}
+.stack-bar .llm{background:#3B82F6;}
+.stack-bar .tts{background:#8B5CF6;}
+.stack-bar .tel{background:#14B8A6;}
+.ag-presets{display:flex; flex-wrap:wrap; gap:8px; margin-bottom:18px;}
+.ag-presets .chip{height:32px; padding:0 14px; border-radius:999px; font-weight:600;}
+.ag-stack{
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-bottom:20px;
+}
+@media (max-width:960px){ .ag-stack{grid-template-columns:1fr;} }
+.mod-card{
+  border:1px solid var(--line); border-radius:14px; background:var(--panel);
+  padding:14px 15px; min-height:132px; position:relative;
+}
+.mod-card .mod-h{display:flex; align-items:center; gap:8px; margin-bottom:8px;}
+.mod-card .dot-c{width:8px; height:8px; border-radius:99px; flex:none;}
+.mod-card .dot-c.stt{background:#F59E0B;}
+.mod-card .dot-c.llm{background:#3B82F6;}
+.mod-card .dot-c.tts{background:#8B5CF6;}
+.mod-card .mod-label{font-size:12px; font-weight:600; color:var(--mut);}
+.mod-card .mod-edit{margin-left:auto; color:var(--faint);}
+.mod-card .mod-name{font-weight:700; font-size:15px; letter-spacing:-.02em; font-family:var(--display);}
+.mod-card .mod-vendor{font-size:12px; color:var(--faint); margin-top:2px;}
+.mod-card .mod-metrics{
+  display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:14px;
+  padding-top:12px; border-top:1px solid var(--line);
+}
+.mod-card .mod-metrics .mk{font-size:10px; color:var(--faint); text-transform:uppercase; letter-spacing:.06em; font-weight:700;}
+.mod-card .mod-metrics .mv{font-size:12.5px; font-weight:600; margin-top:2px;}
+.prompt-pane{
+  border:1px solid var(--line); border-radius:14px; background:var(--panel); margin-bottom:14px; overflow:hidden;
+}
+.prompt-pane .ph-row{
+  display:flex; align-items:center; gap:10px; padding:10px 14px; border-bottom:1px solid var(--line);
+  background:color-mix(in srgb, var(--panel2) 80%, transparent); flex-wrap:wrap;
+}
+.prompt-pane .ph-row .lbl{margin:0;}
+.prompt-pane textarea{
+  width:100%; border:0; background:transparent; padding:14px 16px; min-height:88px;
+  font-size:13.5px; line-height:1.55; resize:vertical; color:var(--ink); font-family:inherit;
+}
+.prompt-pane textarea.tall{min-height:200px;}
+.prompt-pane textarea:focus{outline:none;}
+.ag-flow{display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:0 0 16px; font-size:12.5px; color:var(--mut);}
+.ag-flow .step{display:inline-flex; align-items:center; gap:6px; padding:5px 10px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); font-weight:600; color:var(--ink); font-size:12px;}
+.ag-flow .step.on{border-color:color-mix(in srgb, var(--acc) 40%, var(--line)); background:var(--acc-soft); color:var(--acc-ink);}
+.ag-flow .sep{color:var(--faint);}
+
+
 .side.ops .side-top{border-bottom:1px solid var(--line); padding-bottom:14px;}
 </style>
 </head>
@@ -1329,7 +1408,8 @@ var S = {
   opsFilt:{ type:"all", sev:"all", tenant:"all", group:"type" },
   tenantStatus:"all",    /* customers list filter */
   opsMore:false,         /* mobile more menu */
-  reqFilt:"pending"     /* requests status filter */
+  reqFilt:"pending",    /* requests status filter */
+  editStack:null        /* stt|model|tts picker on Assistant */
 };
 
 var DB = {
@@ -2470,6 +2550,87 @@ var FIELDS = [
 
 var MAX_USES = 2;
 
+var STACK_PRESETS = {
+  balanced:{
+    label:"Balanced",
+    stt:{ id:"azure_stt", name:"Azure Speech", vendor:"Microsoft · Automatic", latency:410, cost:0.004, accuracy:"1.8% WER" },
+    model:{ id:"gpt-5.6-sol-medium", name:"gpt-5.6-sol-medium", vendor:"OpenAI", latency:600, cost:0.01, intel:14 },
+    tts:{ id:"Meera", name:"Meera", vendor:"Cartesia", latency:430, cost:0.02, human:92 }
+  },
+  intelligence:{
+    label:"High Intelligence",
+    stt:{ id:"azure_stt", name:"Azure Speech", vendor:"Microsoft · Automatic", latency:420, cost:0.004, accuracy:"1.6% WER" },
+    model:{ id:"gpt-5.6-sol-high", name:"gpt-5.6-sol-high", vendor:"OpenAI", latency:820, cost:0.028, intel:18 },
+    tts:{ id:"Aarav", name:"Aarav", vendor:"Cartesia", latency:440, cost:0.022, human:94 }
+  },
+  ultrafast:{
+    label:"Ultra Fast",
+    stt:{ id:"deepgram", name:"Deepgram Nova", vendor:"Deepgram", latency:280, cost:0.005, accuracy:"2.1% WER" },
+    model:{ id:"gpt-4.1-mini", name:"GPT-4.1 Mini", vendor:"OpenAI", latency:380, cost:0.008, intel:12 },
+    tts:{ id:"Meera Flash", name:"Meera Flash", vendor:"Cartesia", latency:260, cost:0.015, human:88 }
+  },
+  cost:{
+    label:"Cost Saver",
+    stt:{ id:"azure_stt", name:"Azure Speech", vendor:"Microsoft", latency:450, cost:0.003, accuracy:"2.0% WER" },
+    model:{ id:"gpt-4.1-mini", name:"GPT-4.1 Mini", vendor:"OpenAI", latency:420, cost:0.006, intel:11 },
+    tts:{ id:"Meera", name:"Meera", vendor:"Cartesia", latency:400, cost:0.012, human:90 }
+  }
+};
+
+function titleCase(s){ s=String(s||""); return s ? s.charAt(0).toUpperCase()+s.slice(1) : s; }
+function ensureAgentStack(a){
+  if(!a) return a;
+  if(!a.stack){
+    var base = STACK_PRESETS.balanced;
+    a.stack = {
+      preset:"balanced",
+      stt: Object.assign({}, base.stt),
+      model: Object.assign({}, base.model),
+      tts: Object.assign({}, base.tts, { id:a.voice || base.tts.id, name:a.voice || base.tts.name })
+    };
+  }
+  if(!a.firstMode) a.firstMode = "assistant_first";
+  if(a.systemPrompt == null) a.systemPrompt = compileSystemPrompt(a);
+  return a;
+}
+function compileSystemPrompt(a){
+  if(!a || !a.f) return "";
+  var parts = [];
+  if(a.f.persona) parts.push("# Identity\n" + a.f.persona);
+  if(a.f.style) parts.push("# Style\n" + a.f.style);
+  if(a.f.guard) parts.push("# Guardrails\n" + a.f.guard);
+  if(a.f.facts) parts.push("# Context\n" + a.f.facts);
+  if(a.f.objective) parts.push("# Goals\n" + a.f.objective);
+  if(a.f.steps) parts.push("# Workflow\n" + a.f.steps);
+  return parts.join("\n\n");
+}
+function stackTotals(a){
+  ensureAgentStack(a);
+  var s = a.stack;
+  var cost = (s.stt.cost||0) + (s.model.cost||0) + (s.tts.cost||0) + 0.03;
+  var lat = (s.stt.latency||0) + (s.model.latency||0) + (s.tts.latency||0);
+  return { cost:cost, lat:lat, sttC:s.stt.cost||0, llmC:s.model.cost||0, ttsC:s.tts.cost||0, telC:0.03,
+    sttL:s.stt.latency||0, llmL:s.model.latency||0, ttsL:s.tts.latency||0 };
+}
+function applyPreset(a, key){
+  ensureAgentStack(a);
+  if(key === "custom"){ a.stack.preset = "custom"; return; }
+  var p = STACK_PRESETS[key];
+  if(!p) return;
+  a.stack.preset = key;
+  a.stack.stt = Object.assign({}, p.stt);
+  a.stack.model = Object.assign({}, p.model);
+  a.stack.tts = Object.assign({}, p.tts);
+  a.voice = p.tts.name;
+}
+function shortId(id){
+  var s = String(id || "agent");
+  if(s.length < 12) return s;
+  return s.slice(0,6) + "…" + s.slice(-6);
+}
+
+
+
 function makeStep(kind, extra){
   var s = { kind:kind, key:kind };
   if(extra){ for(var k in extra) s[k] = extra[k]; }
@@ -3343,6 +3504,7 @@ function compCommit(c, b){
     updated: new Date(),
     history: [{ v:1, at:new Date(), who:"Built in the Composer", note:"Twelve jobs, one quality pass." }]
   };
+  ensureAgentStack(a);
   DB.agents.unshift(a);
   if(DB.org.name === "Your company" && c.a.company) DB.org.name = c.a.company;
   if(!DB.org.sector && c.a.sector) DB.org.sector = c.a.sector;
@@ -4068,88 +4230,249 @@ function viewAgents(){
 
 function viewAgent(a){
   if(!a) return '<div class="card empty"><h3>Not found</h3></div>';
-  var tab = S.tab.agent || "instr";
-  var co = a.company || DB.org.name;
-  var goal = a.f && a.f.objective ? String(a.f.objective).split("\n")[0] : "";
-  var h = '<div class="ph ph-hero"><div class="row gap16">' + markSVG(a.id,"l") +
-    '<div class="grow min0">' +
+  ensureAgentStack(a);
+  var tab = S.tab.agent || "assistant";
+  if(tab === "instr") tab = "assistant";
+  if(tab === "vars") tab = "tools";
+  if(tab === "outcomes") tab = "analysis";
+  if(tab === "set") tab = "advanced";
+  if(tab === "hist") tab = "logs";
+  S.tab.agent = tab;
+
+  var tested = a.tested;
+  var live = a.status === "live";
+  var h = '<div class="ag-head">';
+  h += '<div class="grow min0"><div class="title-row">' +
     '<div class="entity-name">' + esc(a.name) + '</div>' +
-    '<div class="entity-sub"><strong>' + esc(co) + '</strong> · ' + esc(a.domainLabel) +
-    (a.audience ? ' · ' + esc(a.audience) : "") + '</div>' +
-    (goal ? '<div class="goal-line"><span class="k">Call goal</span><span class="v clamp2">' + esc(goal) + '</span></div>' : '') +
-    '</div>' +
-    '<div class="row gap8 wrap">' +
-      (canEditAgents() ? '<button class="btn" data-do="testcall" data-v="' + a.id + '">' + I.play + ' Test call</button>' : '') +
-      (a.status === "draft"
-        ? (canPublish() ? '<button class="btn pri" data-do="publish" data-v="' + a.id + '">Publish</button>' : '<span class="pill">Needs owner to publish</span>')
-        : (canRunCampaigns() ? '<button class="btn pri" data-do="newcamp" data-v="' + a.id + '">Use in a campaign</button>' : '')) +
-      (canEditAgents() ? '<button class="btn ghost" data-do="agentmenu" data-v="' + a.id + '">···</button>' : '') +
-      '<span class="role-chip">' + esc(S.role) + '</span>' +
-    '</div></div></div>';
-
-  h += '<div class="meta-row mb16">' +
-    (a.status === "live" ? '<span class="pill ok trunc-pill"><span class="dot"></span>Live</span>'
-      : a.status === "draft" ? '<span class="pill trunc-pill" title="Publish before using in a campaign">Draft</span>'
-      : '<span class="pill warn trunc-pill">Paused</span>') +
     '<span class="pill">v' + a.version + '</span>' +
-    '<span class="pill acc trunc-pill">' + esc(a.series) + ' series</span>' +
-    '<span class="pill trunc-pill">' + esc(a.window) + '</span>' +
-    '<span class="pill trunc-pill">' + esc(a.voice) + '</span>' +
-    (a.tested ? '<span class="pill ok trunc-pill">Tested</span>' : '<span class="pill warn trunc-pill">Never tested</span>') +
-    '</div>';
+    '<span class="ag-id">' + esc(shortId(a.id)) + '</span></div>';
+  h += '<div class="entity-sub" style="margin-top:6px"><strong>' + esc(a.company || DB.org.name) + '</strong> · ' +
+    esc(a.domainLabel) + (a.audience ? ' · ' + esc(a.audience) : "") +
+    ' · ' + esc(a.series) + ' series</div></div>';
 
-  h += '<div class="tabs">';
-  [["instr","What it says"],["vars","Your list"],["outcomes","Outcomes"],
-   ["set","Settings"],["hist","History"]].forEach(function(t){
-    h += '<button class="tab' + (tab === t[0] ? " on" : "") + '" data-do="atab" data-v="' + t[0] + '">' + esc(t[1]) + '</button>';
-  });
+  h += '<div class="row gap8 wrap">';
+  if(canEditAgents()){
+    h += '<button class="btn" data-do="newagent">' + I.blocks + ' Composer</button>';
+    h += '<button class="btn" data-do="testcall" data-v="' + a.id + '">' + I.play + ' Talk</button>';
+  }
+  if(live){
+    h += '<span class="pill ok"><span class="dot"></span>Published</span>';
+    if(canRunCampaigns()) h += '<button class="btn pri" data-do="newcamp" data-v="' + a.id + '">Campaign</button>';
+  } else if(canPublish()){
+    h += '<button class="btn pri" data-do="publish" data-v="' + a.id + '">Publish</button>';
+  } else {
+    h += '<span class="pill">Draft</span>';
+  }
+  if(canEditAgents()) h += '<button class="btn ghost" data-do="agentmenu" data-v="' + a.id + '">···</button>';
+  h += '</div></div>';
+
+  h += '<div class="ag-flow">';
+  h += '<span class="step' + (tab==="assistant"?" on":"") + '">1 · Stack & script</span><span class="sep">→</span>';
+  h += '<span class="step' + (tested?" on":"") + '">2 · Talk</span><span class="sep">→</span>';
+  h += '<span class="step' + (live?" on":"") + '">3 · Publish</span><span class="sep">→</span>';
+  h += '<span class="step">4 · Campaign</span>';
+  if(!tested) h += '<span class="faint" style="margin-left:8px">Test on your number before publishing</span>';
+  else if(!live) h += '<span class="faint" style="margin-left:8px">Looks good — publish when ready</span>';
   h += '</div>';
 
-  if(tab === "instr")    h += agentInstr(a);
-  if(tab === "vars")     h += agentVars(a);
-  if(tab === "outcomes") h += agentOutcomes(a);
-  if(tab === "set")      h += agentSet(a);
-  if(tab === "hist")     h += agentHist(a);
+  h += '<div class="ag-tabs">';
+  [["assistant","Assistant"],["logs","Logs"],["tools","Tools"],["analysis","Analysis"],["advanced","Advanced"]].forEach(function(x){
+    h += '<button class="tab' + (tab===x[0]?" on":"") + '" data-do="atab" data-v="' + x[0] + '">' + esc(x[1]) + '</button>';
+  });
+  h += '<span class="grow"></span>';
+  h += '<button class="btn ghost sm" data-do="palette" title="Jump">' + I.copy + '</button>';
+  h += '</div>';
+
+  if(tab === "assistant") h += agentAssistant(a);
+  else if(tab === "logs") h += agentLogs(a);
+  else if(tab === "tools") h += agentVars(a);
+  else if(tab === "analysis") h += agentAnalysis(a);
+  else if(tab === "advanced") h += agentAdvanced(a);
   return h;
 }
 
-function agentInstr(a){
-  ensureIO(a);
-  var mode = S.scriptMode || "spoken";
+function agentAssistant(a){
+  ensureAgentStack(a);
+  var tot = stackTotals(a);
+  var costSum = tot.sttC + tot.llmC + tot.ttsC + tot.telC;
+  var latSum = tot.sttL + tot.llmL + tot.ttsL || 1;
   var h = "";
-  h += '<div class="tabs" style="margin-top:-8px">';
-  [["spoken","Spoken script"],["blocks","Blocks"]].forEach(function(t){
-    h += '<button class="tab' + (mode === t[0] ? " on" : "") + '" data-do="scriptmode" data-v="' + t[0] + '"' +
-         (mode === t[0] ? ' aria-pressed="true"' : ' aria-pressed="false"') + '>' + esc(t[1]) + '</button>';
+
+  h += '<div class="ag-kpi">';
+  h += '<div class="block"><div class="k">Cost</div><div class="v">~₹' + (tot.cost * 84).toFixed(2) + ' /min</div>';
+  h += '<div class="stack-bar" title="Telephony · STT · Model · Voice">';
+  h += '<i class="tel" style="width:' + pct(tot.telC, costSum) + '%"></i>';
+  h += '<i class="stt" style="width:' + pct(tot.sttC, costSum) + '%"></i>';
+  h += '<i class="llm" style="width:' + pct(tot.llmC, costSum) + '%"></i>';
+  h += '<i class="tts" style="width:' + pct(tot.ttsC, costSum) + '%"></i></div></div>';
+  h += '<div class="block"><div class="k">Latency</div><div class="v">~' + num(tot.lat) + ' ms</div>';
+  h += '<div class="stack-bar">';
+  h += '<i class="stt" style="width:' + pct(tot.sttL, latSum) + '%"></i>';
+  h += '<i class="llm" style="width:' + pct(tot.llmL, latSum) + '%"></i>';
+  h += '<i class="tts" style="width:' + pct(tot.ttsL, latSum) + '%"></i></div></div>';
+  h += '</div>';
+
+  h += '<div class="ag-presets">';
+  [["balanced","Balanced"],["intelligence","High Intelligence"],["ultrafast","Ultra Fast"],["cost","Cost Saver"],["custom","Customized"]].forEach(function(p){
+    h += '<button class="chip' + (a.stack.preset===p[0]?" on":"") + '" data-do="agpreset" data-v="' + a.id + ':' + p[0] + '">' + p[1] + '</button>';
   });
   h += '</div>';
 
+  h += '<div class="ag-stack">';
+  h += modCard(a, "stt", "Transcriber", a.stack.stt, [
+    ["Latency", a.stack.stt.latency + "ms"],
+    ["Cost", "$" + a.stack.stt.cost + "/min"],
+    ["Accuracy", a.stack.stt.accuracy || "—"]
+  ]);
+  h += modCard(a, "model", "Model", a.stack.model, [
+    ["Latency", a.stack.model.latency + "ms"],
+    ["Cost", "$" + a.stack.model.cost + "/min"],
+    ["Intelligence", String(a.stack.model.intel || "—")]
+  ]);
+  h += modCard(a, "tts", "Voice", a.stack.tts, [
+    ["Latency", a.stack.tts.latency + "ms"],
+    ["Cost", "$" + a.stack.tts.cost + "/min"],
+    ["Humanness", String(a.stack.tts.human || "—")]
+  ]);
+  h += '</div>';
+
+  if(S.editStack){
+    h += stackEditor(a, S.editStack);
+  }
+
   if(a.qa){
-    h += '<div class="note mb16">' + I.tickC + '<span>When this was built we checked ' + a.qa.checked.length +
-         ' things and fixed ' + a.qa.fixed.length + '. ' +
-         '<button class="btn ghost sm" data-do="showqa" data-v="' + a.id + '">See the check</button></span></div>';
+    h += '<div class="note mb16">' + I.tickC + '<span>QA checked ' + a.qa.checked.length +
+      ' items and fixed ' + a.qa.fixed.length + '. ' +
+      '<button class="btn ghost sm" data-do="showqa" data-v="' + a.id + '">See the check</button></span></div>';
   }
   if(!a.f.facts){
-    h += '<div class="note warn mb16">' + I.info + '<span><b>Facts are still blank.</b> ' +
-         'Right now the agent will say it does not have that detail. Open the facts sheet for examples we will not invent.</span>' +
-         '<button class="btn sm" style="margin-left:auto;flex:none" data-do="factsheet" data-v="' + a.id + '">Facts sheet</button></div>';
+    h += '<div class="note warn mb16">' + I.info + '<span><b>Facts are still blank.</b> Add them under Advanced → Blocks so the agent does not invent details.</span>' +
+      '<button class="btn sm" style="margin-left:auto" data-do="factsheet" data-v="' + a.id + '">Facts</button></div>';
   }
 
-  if(mode === "spoken"){
-    h += '<p class="mut mb16" style="font-size:13px">This is the opening plus the next three turns as the customer hears them. Tokens fill from sample list values. Keep each turn under thirty words.</p>';
-    spokenTurns(a).forEach(function(t,i){
-      var n = wordCount(t.text);
-      h += '<div class="turn"><div class="spread"><span class="who">' + esc(t.label) + '</span>' +
+  h += '<div class="prompt-pane"><div class="ph-row">';
+  h += '<span class="lbl">First message</span>';
+  h += '<select class="fld" style="width:auto;height:32px;min-width:180px" id="afirstmode" data-do="afirstmode" data-v="' + a.id + '">';
+  h += '<option value="assistant_first"' + (a.firstMode==="assistant_first"?" selected":"") + '>Assistant speaks first</option>';
+  h += '<option value="wait"' + (a.firstMode==="wait"?" selected":"") + '>Wait for user</option>';
+  h += '</select>';
+  h += '<span class="grow"></span>';
+  h += '<button class="btn sm ghost" data-do="hearblock" data-v="greet">' + I.play + ' Hear</button>';
+  h += '<button class="btn sm" data-do="savefirst" data-v="' + a.id + '">Save</button>';
+  h += '</div><textarea id="afirst" rows="3" placeholder="Opening line the customer hears…">' + esc(a.f.greet || "") + '</textarea></div>';
+
+  h += '<div class="prompt-pane"><div class="ph-row">';
+  h += '<span class="lbl">System prompt</span>';
+  h += '<span class="pill trunc-pill">Ctrl I</span>';
+  h += '<span class="grow"></span>';
+  h += '<button class="btn sm" data-do="gensys" data-v="' + a.id + '">Generate</button>';
+  h += '<button class="btn sm pri" data-do="savesys" data-v="' + a.id + '">Save</button>';
+  h += '</div><textarea id="asys" class="tall" placeholder="Identity, style, guardrails, goals…">' + esc(a.systemPrompt || "") + '</textarea></div>';
+
+  h += '<div class="row gap8 wrap"><button class="btn ghost sm" data-do="atab" data-v="advanced">Edit blocks & calling rules</button>';
+  h += '<button class="btn ghost sm" data-do="scriptmode" data-v="spoken">Preview spoken turns</button></div>';
+
+  if(S.scriptMode === "spoken"){
+    h += '<div class="mt16">';
+    spokenTurns(a).forEach(function(turn){
+      var n = wordCount(turn.text);
+      h += '<div class="turn"><div class="spread"><span class="who">' + esc(turn.label) + '</span>' +
         '<span class="budget' + (n > 30 ? " over" : "") + '">' + n + '/30 words</span></div>' +
-        '<div class="mt8">' + (t.text ? tokens(t.text) : '<span class="faint">Empty</span>') + '</div></div>';
+        '<div class="mt8">' + (turn.text ? tokens(fillTokens(turn.text, a)) : '<span class="faint">Empty</span>') + '</div></div>';
     });
-    h += '<div class="row gap8 mt12">' +
-      '<button class="btn" data-do="hearblock" data-v="greet">' + I.play + ' Hear the opening</button>' +
-      '<button class="btn ghost" data-do="scriptmode" data-v="blocks">Edit blocks</button></div>';
-    h += '<p class="faint mt12" style="font-size:12px">Type <span class="mono">/</span> in a block to insert an input. Click a token to open the variable.</p>';
-    return h;
+    h += '</div>';
   }
+  return h;
+}
 
+function modCard(a, key, label, mod, metrics){
+  var h = '<div class="mod-card">';
+  h += '<div class="mod-h"><span class="dot-c ' + (key==="model"?"llm":key) + '"></span>';
+  h += '<span class="mod-label">' + esc(label) + '</span>';
+  if(canEditAgents()){
+    h += '<button class="btn ghost sm mod-edit" data-do="editstack" data-v="' + a.id + ':' + key + '" title="Edit">' + I.pen + '</button>';
+  }
+  h += '</div>';
+  h += '<div class="mod-name">' + esc(mod.name) + '</div>';
+  h += '<div class="mod-vendor">' + esc(mod.vendor || "") + '</div>';
+  h += '<div class="mod-metrics">';
+  metrics.forEach(function(m){
+    h += '<div><div class="mk">' + esc(m[0]) + '</div><div class="mv">' + esc(m[1]) + '</div></div>';
+  });
+  h += '</div></div>';
+  return h;
+}
+
+function stackEditor(a, part){
+  var opts = {
+    stt:[
+      { id:"azure_stt", name:"Azure Speech", vendor:"Microsoft · Automatic", latency:410, cost:0.004, accuracy:"1.8% WER" },
+      { id:"deepgram", name:"Deepgram Nova", vendor:"Deepgram", latency:280, cost:0.005, accuracy:"2.1% WER" },
+      { id:"sarvam", name:"Sarvam STT", vendor:"Sarvam", latency:360, cost:0.0035, accuracy:"Hindi-first" }
+    ],
+    model:[
+      { id:"gpt-5.6-sol-medium", name:"gpt-5.6-sol-medium", vendor:"OpenAI", latency:600, cost:0.01, intel:14 },
+      { id:"gpt-5.6-sol-high", name:"gpt-5.6-sol-high", vendor:"OpenAI", latency:820, cost:0.028, intel:18 },
+      { id:"gpt-4.1-mini", name:"GPT-4.1 Mini", vendor:"OpenAI", latency:380, cost:0.008, intel:12 },
+      { id:"claude-sonnet-4", name:"Claude Sonnet 4", vendor:"Anthropic", latency:700, cost:0.022, intel:17 }
+    ],
+    tts:[
+      { id:"Meera", name:"Meera", vendor:"Cartesia", latency:430, cost:0.02, human:92 },
+      { id:"Aarav", name:"Aarav", vendor:"Cartesia", latency:440, cost:0.022, human:94 },
+      { id:"Meera Flash", name:"Meera Flash", vendor:"Cartesia", latency:260, cost:0.015, human:88 }
+    ]
+  };
+  var list = opts[part] || [];
+  var title = part === "stt" ? "Transcriber" : (part === "model" ? "Model" : "Voice");
+  var h = '<div class="card pad mb16"><div class="spread mb12"><b>Choose ' + esc(title) + '</b>' +
+    '<button class="btn sm ghost" data-do="editstack" data-v="' + a.id + ':">Close</button></div>';
+  list.forEach(function(o){
+    var on = a.stack[part] && a.stack[part].id === o.id;
+    h += '<button class="opt' + (on?" on":"") + '" data-do="setstack" data-v="' + a.id + ':' + part + ':' + o.id + '">' +
+      '<span class="grow"><span class="t">' + esc(o.name) + '</span>' +
+      '<span class="d">' + esc(o.vendor) + ' · ' + o.latency + 'ms · $' + o.cost + '/min</span></span></button>';
+  });
+  h += '</div>';
+  return h;
+}
+
+function agentLogs(a){
+  var calls = DB.calls.filter(function(c){ return c.agentId === a.id; }).slice(0,40);
+  var h = agentHist(a);
+  h += '<div class="lbl mb8 mt24">Recent calls</div>';
+  if(!calls.length) return h + '<div class="card pad mut">No calls yet. Use Talk to place a test.</div>';
+  return h + callTable(calls);
+}
+
+function agentAnalysis(a){
+  var calls = DB.calls.filter(function(c){ return c.agentId === a.id; });
+  var connected = calls.filter(function(c){ return c.connected; }).length;
+  var h = '<div class="ag-kpi mb16">';
+  h += '<div class="block card pad"><div class="k">Calls</div><div class="v">' + num(calls.length) + '</div>' +
+    '<div class="s mut" style="font-size:12px">' + connected + ' connected</div></div>';
+  h += '<div class="block card pad"><div class="k">Answer rate</div><div class="v">' +
+    (calls.length ? Math.round(connected/calls.length*100) : 0) + '%</div>' +
+    '<div class="s mut" style="font-size:12px">On this agent</div></div></div>';
+  h += agentOutcomes(a);
+  return h;
+}
+
+function agentAdvanced(a){
+  var h = '<div class="note mb16">' + I.info + '<span>Blocks, languages, series, and danger zone. Day-to-day script edits stay on Assistant.</span></div>';
+  h += '<div class="spread mb12"><h3 style="font-size:15px">Script blocks</h3>' +
+    '<button class="btn sm" data-do="scriptmode" data-v="blocks">Expand editor</button></div>';
+  if(S.scriptMode === "blocks"){
+    h += agentInstrBlocks(a);
+  } else {
+    h += '<div class="card pad mut mb16">Open the block editor to change identity, guardrails, facts, and flow line by line.</div>';
+  }
+  h += agentSet(a);
+  return h;
+}
+
+function agentInstrBlocks(a){
+  ensureIO(a);
+  var h = "";
   FIELDS.forEach(function(fd){
     var key = fd[0], val = a.f[key];
     var editing = S.editField === key;
@@ -6081,7 +6404,7 @@ function viewShell(){
   h += '<div class="main"><div class="top">' + crumbs() + '<span class="grow"></span>' +
     '<button class="btn ghost sm" data-do="palette">Jump</button>' +
     (canEditAgents() ? '<button class="btn pri sm" data-do="newagent">' + I.plus + ' New agent</button>' : '') + '</div>';
-  h += '<div class="body' + (S.route === "calls" ? " wide" : "") + (S.lastRoute !== S.route ? " enter" : "") + '" id="main" tabindex="-1">';
+  h += '<div class="body' + (S.route === "calls" || (S.route === "agents" && S.sub) ? " wide" : "") + (S.lastRoute !== S.route ? " enter" : "") + '" id="main" tabindex="-1">';
   if(S.route === "home")      h += viewHome();
   if(S.route === "agents")    h += viewAgents();
   if(S.route === "campaigns") h += viewCampaigns();
@@ -6124,7 +6447,7 @@ function palItems(){
   ];
   if(S.sub && S.route === "agents"){
     items.push({ t:"Test call", k:"testcall:"+S.sub, hint:"" });
-    items.push({ t:"Script studio", k:"atab:instr", hint:"" });
+    items.push({ t:"Script studio", k:"atab:assistant", hint:"" });
   }
   DB.agents.forEach(function(a){
     items.push({ t:a.name, k:"open:"+a.id, hint:"" });
@@ -6195,7 +6518,7 @@ function toast(msg, kind, undo){
 
 function restoreFocus(){
   var id = S.focusId;
-  var prefer = ["ask","cxin","fe","palin"];
+  var prefer = ["ask","cxin","fe","palin","afirst","asys"];
   for(var i=0;i<prefer.length;i++){
     var el = document.getElementById(prefer[i]);
     if(el){ el.focus(); return; }
@@ -6925,7 +7248,7 @@ function act(d, v, el){
     S.screen = "composer"; render(); return;
   }
   if(d === "go"){ S.route = v; S.sub = null; S.editField = null; render(); window.scrollTo(0,0); return; }
-  if(d === "open"){ S.route = "agents"; S.sub = v; S.tab.agent = "instr"; S.drawer = null; render(); window.scrollTo(0,0); return; }
+  if(d === "open"){ S.route = "agents"; S.sub = v; S.tab.agent = "assistant"; S.drawer = null; render(); window.scrollTo(0,0); return; }
   if(d === "opencamp"){ S.route = "campaigns"; S.sub = v; render(); window.scrollTo(0,0); return; }
   if(d === "newagent"){
     if(!canEditAgents()){ toast("Your role cannot create agents.", "bad"); return; }
@@ -7121,7 +7444,7 @@ function act(d, v, el){
   }
   if(d === "cxopen"){
     var na = S.comp.agent;
-    S.comp = null; S.screen = "app"; S.route = "agents"; S.sub = na.id; S.tab.agent = "instr";
+    S.comp = null; S.screen = "app"; S.route = "agents"; S.sub = na.id; S.tab.agent = "assistant";
     render();
     if(v !== "quiet") setTimeout(function(){ act("testcall", na.id); }, 320);
     return;
@@ -7129,6 +7452,77 @@ function act(d, v, el){
 
   /* ---------- agent ---------- */
   if(d === "atab"){ S.tab.agent = v; S.editField = null; render(); return; }
+
+  if(d === "agpreset"){
+    var pp = v.split(":");
+    var ap = agentById(pp[0]);
+    if(!ap || !canEditAgents()){ toast("Cannot change preset.", "bad"); return; }
+    applyPreset(ap, pp[1]);
+    ap.updated = new Date();
+    render(); toast(STACK_PRESETS[pp[1]] ? STACK_PRESETS[pp[1]].label + " applied." : "Custom stack."); return;
+  }
+  if(d === "editstack"){
+    var es = v.split(":");
+    S.editStack = es[1] || null;
+    render(); return;
+  }
+  if(d === "setstack"){
+    var ss = v.split(":");
+    var as2 = agentById(ss[0]); var part = ss[1]; var oid = ss[2];
+    if(!as2 || !canEditAgents()) return;
+    ensureAgentStack(as2);
+    var catalog = {
+      stt:[
+        { id:"azure_stt", name:"Azure Speech", vendor:"Microsoft · Automatic", latency:410, cost:0.004, accuracy:"1.8% WER" },
+        { id:"deepgram", name:"Deepgram Nova", vendor:"Deepgram", latency:280, cost:0.005, accuracy:"2.1% WER" },
+        { id:"sarvam", name:"Sarvam STT", vendor:"Sarvam", latency:360, cost:0.0035, accuracy:"Hindi-first" }
+      ],
+      model:[
+        { id:"gpt-5.6-sol-medium", name:"gpt-5.6-sol-medium", vendor:"OpenAI", latency:600, cost:0.01, intel:14 },
+        { id:"gpt-5.6-sol-high", name:"gpt-5.6-sol-high", vendor:"OpenAI", latency:820, cost:0.028, intel:18 },
+        { id:"gpt-4.1-mini", name:"GPT-4.1 Mini", vendor:"OpenAI", latency:380, cost:0.008, intel:12 },
+        { id:"claude-sonnet-4", name:"Claude Sonnet 4", vendor:"Anthropic", latency:700, cost:0.022, intel:17 }
+      ],
+      tts:[
+        { id:"Meera", name:"Meera", vendor:"Cartesia", latency:430, cost:0.02, human:92 },
+        { id:"Aarav", name:"Aarav", vendor:"Cartesia", latency:440, cost:0.022, human:94 },
+        { id:"Meera Flash", name:"Meera Flash", vendor:"Cartesia", latency:260, cost:0.015, human:88 }
+      ]
+    };
+    var hit = (catalog[part]||[]).filter(function(x){ return x.id === oid; })[0];
+    if(hit){
+      as2.stack[part] = Object.assign({}, hit);
+      as2.stack.preset = "custom";
+      if(part === "tts") as2.voice = hit.name;
+    }
+    S.editStack = null;
+    render(); toast(titleCase(part) + " updated."); return;
+  }
+  if(d === "savefirst"){
+    var af = agentById(v); if(!af || !canEditAgents()) return;
+    af.f.greet = val("afirst") || af.f.greet;
+    af.updated = new Date();
+    logIt("Opening updated", af.name);
+    render(); toast("First message saved.", "ok"); return;
+  }
+  if(d === "savesys"){
+    var ay = agentById(v); if(!ay || !canEditAgents()) return;
+    ay.systemPrompt = val("asys") || "";
+    ay.updated = new Date();
+    logIt("System prompt updated", ay.name);
+    render(); toast("System prompt saved.", "ok"); return;
+  }
+  if(d === "gensys"){
+    var ags = agentById(v); if(!ags) return;
+    ags.systemPrompt = compileSystemPrompt(ags);
+    render(); toast("Generated from blocks."); return;
+  }
+  if(d === "afirstmode"){
+    var am = agentById((el && el.getAttribute("data-v")) || S.sub);
+    if(am){ am.firstMode = v || "assistant_first"; }
+    return;
+  }
+
   if(d === "scriptmode"){ S.scriptMode = v; S.editField = null; render(); return; }
   if(d === "hearblock"){
     var ah = agentById(S.sub); ensureIO(ah);
@@ -7141,11 +7535,11 @@ function act(d, v, el){
     var af = agentById(S.modal.agentId || S.sub);
     af.f.facts = factsLines(af).join(" ");
     af.version++; af.history.unshift({ v:af.version, at:new Date(), who:DB.user.name, note:"Filled facts from the sheet. Edit them to match your company." });
-    S.modal = null; S.tab.agent = "instr"; S.scriptMode = "blocks"; S.editField = "facts";
+    S.modal = null; S.tab.agent = "advanced"; S.scriptMode = "blocks"; S.editField = "facts";
     render(); toast("Draft facts inserted. Edit anything that is not true.", "ok"); return;
   }
   if(d === "tok"){
-    S.route = "agents"; S.tab.agent = "vars"; S.palette = false; render(); return;
+    S.route = "agents"; S.tab.agent = "tools"; S.palette = false; render(); return;
   }
   if(d === "addin"){
     var ai = agentById(S.sub); ensureIO(ai);
@@ -7183,7 +7577,7 @@ function act(d, v, el){
   }
   if(d === "stab"){ S.tab.set = v; render(); return; }
   if(d === "edit"){
-    if(S.tab.agent !== "instr"){ S.tab.agent = "instr"; }
+    if(S.tab.agent !== "instr"){ S.tab.agent = "assistant"; }
     S.editField = v; render();
     setTimeout(function(){ var f = document.getElementById("fe"); if(f) f.focus(); }, 40);
     return;
