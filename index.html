@@ -988,6 +988,11 @@ hr.sep{border:0; border-top:1px solid var(--line); margin:20px 0;}
 .rec-bar .wave i:nth-child(4){animation-delay:.36s; height:45%;}
 .rec-bar .wave i:nth-child(5){animation-delay:.48s; height:70%;}
 .rec-bar .wave i:nth-child(6){animation-delay:.6s; height:40%;}
+.rec-bar.playing{border-color:color-mix(in srgb, var(--acc) 45%, var(--line));}
+.rec-bar .scrub{flex:1; height:4px; border-radius:99px; background:var(--line); overflow:hidden;}
+.rec-bar .scrub i{display:block; height:100%; background:var(--acc); width:0%; transition:width .4s linear;}
+.tr.live{outline:2px solid color-mix(in srgb, var(--acc) 55%, transparent); border-radius:8px; background:var(--acc-soft);}
+.role-chip{font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--faint);}
 .camp-why{font-size:12.5px; color:var(--mut); line-height:1.55; margin-bottom:14px; padding:10px 12px; border-radius:10px; background:var(--panel2);}
 .note{
   display:flex; gap:10px; padding:13px 15px; border-radius:12px; font-size:12.8px; line-height:1.6;
@@ -1260,7 +1265,7 @@ var S = {
   scriptMode:"spoken",
   palette:false,
   palq:"",
-  filters:{ camp:"all", status:"all", outcome:"all", sent:"all" },
+  filters:{ camp:"all", status:"all", outcome:"all", sent:"all", date:"all" },
   campFilt:{ status:"all", outcome:"all" },
   dailyAg:null,
   tenantQ:"",
@@ -1270,13 +1275,18 @@ var S = {
   factsOpen:false,
   board:null,
   focusId:null,
-  lastRoute:null
+  lastRoute:null,
+  role:"owner",          /* owner | operator | viewer */
+  playRec:null,          /* { callId, at } for transcript sync */
+  ttab:"summary",        /* tenant detail tab in Ops */
+  testOtp:null           /* { num, label, sent } Settings OTP */
 };
 
 var DB = {
   org:{ name:"Your company", sector:null, plan:"trial", minsUsed:0, minsTotal:500, tenantId:"tn1" },
   user:{ name:"Rushil Kaul", email:"you@company.in", initials:"RK" },
   agents:[], campaigns:[], calls:[], numbers:[], testNums:[], blocks:[], team:[], audit:[],
+  webhookLog:[], apiKeys:[], crmSync:{ last:null, status:"idle", pushed:0, failed:0 },
   seq:1
 };
 
@@ -1351,25 +1361,47 @@ var OPS = {
   addons:[
     { id:"addon_whatsapp", name:"WhatsApp", kind:"addon",
       desc:"Send follow-ups and confirmations on WhatsApp after a call",
-      defaultOn:false, configKey:"whatsapp" },
+      defaultOn:false, configKey:"whatsapp", requestable:true },
     { id:"addon_api", name:"Public API", kind:"addon",
       desc:"REST API to create campaigns, pull calls, and push lists",
-      defaultOn:false, configKey:"api" },
+      defaultOn:false, configKey:"api", requestable:true },
     { id:"addon_mcp", name:"MCP server", kind:"addon",
       desc:"Model Context Protocol tools for the tenant's own agents and IDE",
-      defaultOn:false, configKey:"mcp" },
+      defaultOn:false, configKey:"mcp", requestable:true },
     { id:"addon_webhooks", name:"Webhooks", kind:"addon",
       desc:"Push outcomes, outputs, and events to any HTTPS endpoint",
-      defaultOn:false, configKey:"webhooks" },
+      defaultOn:false, configKey:"webhooks", requestable:true },
     { id:"addon_crm", name:"CRM sync", kind:"addon",
       desc:"Two-way sync with Salesforce, HubSpot, Zoho, or custom CRM",
-      defaultOn:false, configKey:"crm" },
+      defaultOn:false, configKey:"crm", requestable:true },
     { id:"addon_compliance", name:"Compliance pack", kind:"addon",
       desc:"Extra audit exports, consent packs, and regulator-ready reports",
-      defaultOn:false, configKey:"compliance" }
+      defaultOn:false, configKey:"compliance", requestable:true },
+    { id:"addon_tools", name:"Custom tools", kind:"addon",
+      desc:"OpenAPI / function tools the agent can call mid-conversation",
+      defaultOn:false, configKey:"tools", requestable:true },
+    { id:"addon_knowledge", name:"Knowledge base", kind:"addon",
+      desc:"Attach files and FAQs the agent may retrieve on the call",
+      defaultOn:false, configKey:"knowledge", requestable:true },
+    { id:"addon_byok", name:"Bring your own keys", kind:"addon",
+      desc:"Use your own LLM, STT, TTS, or telephony credentials",
+      defaultOn:false, configKey:"byok", requestable:true },
+    { id:"addon_evals", name:"Evals & test suites", kind:"addon",
+      desc:"Regression packs and quality gates before publish",
+      defaultOn:false, configKey:"evals", requestable:true },
+    { id:"addon_observability", name:"Observability", kind:"addon",
+      desc:"Call traces, webhook replay, and provider latency",
+      defaultOn:false, configKey:"observability", requestable:true },
+    { id:"addon_staging", name:"Staging environment", kind:"addon",
+      desc:"Non-production dials that never touch live lists",
+      defaultOn:false, configKey:"staging", requestable:true },
+    { id:"addon_advanced_models", name:"Advanced models", kind:"addon",
+      desc:"Premium runtime models beyond the plan default",
+      defaultOn:false, configKey:"advanced_models", requestable:true }
   ],
   tenants:[],
   flags:[],
+  requests:[],
   usageDays:[],
   tests:[
     { id:"t1", name:"Wrong person early", status:"pass", latencyMs:820, last:null },
@@ -1377,7 +1409,9 @@ var OPS = {
     { id:"t3", name:"DND promo scrub", status:"pass", latencyMs:210, last:null },
     { id:"t4", name:"Hard stop phrase", status:"warn", latencyMs:1100, last:null },
     { id:"t5", name:"No-answer then retry", status:"pass", latencyMs:430, last:null },
-    { id:"t6", name:"Output extraction", status:"fail", latencyMs:0, last:null }
+    { id:"t6", name:"Output extraction", status:"fail", latencyMs:0, last:null },
+    { id:"t7", name:"Tool call timeout", status:"pass", latencyMs:900, last:null },
+    { id:"t8", name:"Knowledge retrieval miss", status:"warn", latencyMs:1200, last:null }
   ]
 };
 
@@ -1392,10 +1426,47 @@ function defaultFeatureMap(){
   catalogAll().forEach(function(f){ m[f.id] = !!f.defaultOn; });
   return m;
 }
+function defaultRuntime(){
+  return {
+    model: OPS.platform.models.default,
+    postCall: OPS.platform.models.postCall,
+    temperature: OPS.platform.models.temperature,
+    maxTokens: OPS.platform.models.maxTokens,
+    stt: OPS.platform.speech.stt,
+    tts: OPS.platform.speech.tts,
+    voice: OPS.platform.speech.defaultVoice,
+    endpointingMs: OPS.platform.speech.endpointingMs,
+    interrupt: true,
+    bargeIn: true,
+    allowedModels: OPS.platform.models.options.slice(),
+    staging: false
+  };
+}
+function defaultAgentRuntime(name){
+  var r = defaultRuntime();
+  return {
+    id: "ta" + Math.random().toString(36).slice(2,9),
+    name: name || "Untitled agent",
+    status: "live",
+    domain: "Collections",
+    series: "1601",
+    model: r.model,
+    stt: r.stt,
+    tts: r.tts,
+    voice: r.voice,
+    temperature: r.temperature,
+    tools: [],
+    knowledge: [],
+    serverUrl: "",
+    voicemail: "Leave a short callback note",
+    maxDurationSec: 420,
+    structuredOut: true,
+    override: false
+  };
+}
 function ensureTenantFeatures(t){
   if(!t) return t;
   if(!t.features) t.features = {};
-  /* migrate old webhook_out key */
   if(t.features.webhook_out != null && t.features.addon_webhooks == null){
     t.features.addon_webhooks = !!t.features.webhook_out;
   }
@@ -1403,11 +1474,32 @@ function ensureTenantFeatures(t){
     if(t.features[f.id] == null) t.features[f.id] = !!f.defaultOn;
   });
   if(!t.addonCfg) t.addonCfg = {};
+  if(!t.addonState) t.addonState = {};
+  OPS.addons.forEach(function(a){
+    if(t.addonState[a.id] == null){
+      t.addonState[a.id] = t.features[a.id] ? "enabled" : "requestable";
+    }
+    if(t.features[a.id] && t.addonState[a.id] !== "enabled"){
+      t.addonState[a.id] = "enabled";
+    }
+  });
+  if(!t.runtime) t.runtime = defaultRuntime();
+  if(!t.agentProfiles) t.agentProfiles = [];
+  if(!t.credentials) t.credentials = [];
+  if(!t.webhookLog) t.webhookLog = [];
   return t;
 }
 function tenantHas(t, id){
   ensureTenantFeatures(t);
   return !!(t && t.features && t.features[id]);
+}
+function featOn(id){
+  var t = currentTenant();
+  return t ? tenantHas(t, id) : true;
+}
+function addonStatus(t, id){
+  ensureTenantFeatures(t);
+  return (t.addonState && t.addonState[id]) || (t.features[id] ? "enabled" : "requestable");
 }
 function currentTenant(){
   var id = DB.org.tenantId || "tn1";
@@ -1423,6 +1515,21 @@ function enabledAddons(t){
   ensureTenantFeatures(t);
   return OPS.addons.filter(function(a){ return !!t.features[a.id]; });
 }
+function pendingRequests(){
+  return (OPS.requests || []).filter(function(r){ return r.status === "pending"; });
+}
+function canEditAgents(){
+  return S.role === "owner" || S.role === "operator";
+}
+function canPublish(){
+  return S.role === "owner";
+}
+function canManageBilling(){
+  return S.role === "owner";
+}
+function canRunCampaigns(){
+  return S.role === "owner" || S.role === "operator";
+}
 
 function seedOps(){
   if(OPS.tenants.length) return;
@@ -1433,32 +1540,65 @@ function seedOps(){
     Object.keys(over || {}).forEach(function(k){ m[k] = over[k]; });
     return m;
   }
+  function agentsFor(list){
+    return list.map(function(x){
+      var a = defaultAgentRuntime(x[0]);
+      a.domain = x[1]; a.series = x[2]; a.status = x[3] || "live";
+      if(x[4]){ a.model = x[4]; a.override = true; }
+      return a;
+    });
+  }
   OPS.tenants = [
     { id:"tn1", name:"Northline Supply", plan:"trial", sector:"b2b", status:"healthy",
       users:4, agents:2, minsUsed:186, minsCap:500, callsToday:64, answerRate:62,
       features:feats({ addon_webhooks:false, addon_whatsapp:false, addon_api:false, addon_mcp:false, addon_crm:false, addon_compliance:false }),
       addonCfg:{},
+      runtime: Object.assign(defaultRuntime(), { model:"gpt-5.6-sol-medium", voice:"Meera" }),
+      agentProfiles: agentsFor([
+        ["Invoice collections","Collections","1601","live"],
+        ["Delivery confirm","Delivery","1601","draft"]
+      ]),
+      credentials:[{ id:"c1", kind:"telephony", name:"Exotel · shared", hint:"exo_••••" }],
       custom:["Collections Hindi-first", "Promise date as output"],
       issues:1, lastActive:new Date(Date.now()-1000*60*12) },
     { id:"tn2", name:"Moglix Marketplace", plan:"growth", sector:"ecommerce", status:"watch",
       users:18, agents:6, minsUsed:4120, minsCap:8000, callsToday:890, answerRate:58,
       features:feats({
         addon_webhooks:true, addon_whatsapp:true, addon_api:true, addon_mcp:false,
-        addon_crm:true, addon_compliance:false, multi_lang_auto:true, human_handoff:false
+        addon_crm:true, addon_compliance:false, multi_lang_auto:true, human_handoff:false,
+        addon_tools:true, addon_knowledge:true
       }),
       addonCfg:{
         whatsapp:{ number:"+91 90000 11111", template:"call_summary_v1" },
         webhooks:{ url:"https://hooks.moglix.com/voxlix", secret:"••••••••" },
         api:{ keyHint:"mg_live_••••", rateLimit:600 },
-        crm:{ system:"SAP", sync:"outcomes" }
+        crm:{ system:"SAP", sync:"outcomes" },
+        tools:{ maxTools:8, allowDomains:"api.moglix.com" },
+        knowledge:{ docs:12, embedModel:"text-embedding-3-small" }
       },
+      runtime: Object.assign(defaultRuntime(), { model:"gpt-5.6-sol-high", stt:"azure_stt", voice:"Aarav" }),
+      agentProfiles: agentsFor([
+        ["Post-PO acceptance","Delivery","1601","live","gpt-5.6-sol-high"],
+        ["RTO rescue","Delivery","1601","live"],
+        ["Seller KYC nudge","Leads","140","paused"]
+      ]),
+      credentials:[
+        { id:"c2", kind:"llm", name:"OpenAI BYOK", hint:"sk-••••" },
+        { id:"c3", kind:"telephony", name:"Exotel pool A", hint:"exo_••••" }
+      ],
+      webhookLog:[
+        { at:new Date(Date.now()-1000*60*8), event:"call.completed", code:200, ms:420 },
+        { at:new Date(Date.now()-1000*60*22), event:"call.completed", code:504, ms:12000 }
+      ],
       custom:["Post-PO acceptance pack", "SAP webhook"],
       issues:2, lastActive:new Date(Date.now()-1000*60*4) },
     { id:"tn3", name:"Reliance Retail Ops", plan:"enterprise", sector:"retail", status:"healthy",
       users:42, agents:14, minsUsed:18200, minsCap:50000, callsToday:2400, answerRate:71,
       features:feats({
         addon_webhooks:true, addon_whatsapp:true, addon_api:true, addon_mcp:true,
-        addon_crm:true, addon_compliance:true, multi_lang_auto:true, human_handoff:true
+        addon_crm:true, addon_compliance:true, multi_lang_auto:true, human_handoff:true,
+        addon_tools:true, addon_knowledge:true, addon_byok:true, addon_evals:true,
+        addon_observability:true, addon_staging:true, addon_advanced_models:true
       }),
       addonCfg:{
         whatsapp:{ number:"+91 90000 22222", template:"rfx_reminder_v2" },
@@ -1466,8 +1606,25 @@ function seedOps(){
         api:{ keyHint:"rr_live_••••", rateLimit:5000 },
         mcp:{ endpoint:"https://mcp.voxlix.in/reliance", tools:12 },
         crm:{ system:"Custom", sync:"full" },
-        compliance:{ pack:"enterprise_in", officer:"compliance@relianceretail.in" }
+        compliance:{ pack:"enterprise_in", officer:"compliance@relianceretail.in" },
+        byok:{ llm:"openai", telephony:"exotel" },
+        advanced_models:{ allow:"gpt-5.6-sol-high,claude-sonnet-4" }
       },
+      runtime: Object.assign(defaultRuntime(), {
+        model:"claude-sonnet-4", postCall:"gpt-5.6-sol-high",
+        allowedModels:["gpt-5.6-sol-medium","gpt-5.6-sol-high","claude-sonnet-4"],
+        staging:true
+      }),
+      agentProfiles: agentsFor([
+        ["RFx quote reminder","Leads","1601","live","claude-sonnet-4"],
+        ["Store restock chase","Collections","1601","live"],
+        ["Vendor onboarding","Leads","140","live"]
+      ]),
+      credentials:[
+        { id:"c4", kind:"llm", name:"Anthropic", hint:"sk-ant-••••" },
+        { id:"c5", kind:"stt", name:"Azure Speech", hint:"az_••••" },
+        { id:"c6", kind:"telephony", name:"Dedicated 1601", hint:"exo_••••" }
+      ],
       custom:["RFx quote reminder", "Dedicated 1601 series"],
       issues:0, lastActive:new Date(Date.now()-1000*60*2) },
     { id:"tn4", name:"Plant Healthcare", plan:"growth", sector:"healthcare", status:"risk",
@@ -1480,16 +1637,23 @@ function seedOps(){
         whatsapp:{ number:"+91 90000 33333", template:"kyc_followup_v1" },
         compliance:{ pack:"healthcare_in", officer:"privacy@plant.health" }
       },
+      runtime: Object.assign(defaultRuntime(), { model:"gpt-5.6-sol-medium", voice:"Meera" }),
+      agentProfiles: agentsFor([
+        ["Plant KYC","Leads","1600","live"],
+        ["Appointment confirm","Appointments","1600","live"]
+      ]),
       custom:["KYC voice agent"],
       issues:3, lastActive:new Date(Date.now()-1000*60*55) },
     { id:"tn5", name:"PaaS Logistics", plan:"trial", sector:"logistics", status:"healthy",
       users:3, agents:1, minsUsed:42, minsCap:500, callsToday:8, answerRate:75,
       features:feats({
-        attempt_log:false, advanced_test:false,
+        attempt_log:false, advanced_test:false, excel_templates:true,
         addon_api:true, addon_webhooks:false, addon_whatsapp:false,
         addon_mcp:false, addon_crm:false, addon_compliance:false
       }),
       addonCfg:{ api:{ keyHint:"ps_test_••••", rateLimit:60 } },
+      runtime: defaultRuntime(),
+      agentProfiles: agentsFor([["PO simple accept","Delivery","1601","live"]]),
       custom:[],
       issues:0, lastActive:new Date(Date.now()-1000*60*180) }
   ];
@@ -1503,6 +1667,28 @@ function seedOps(){
     { id:"f6", sev:"low", tenantId:"tn5", title:"Attempt log feature off", detail:"Trial tenant cannot export retries. Enable if they ask for ops reports.", at:new Date(Date.now()-1000*60*900), open:false },
     { id:"f7", sev:"med", tenantId:"tn3", title:"MCP tool count grew", detail:"Reliance MCP now exposes 12 tools. Review allow-list before next release.", at:new Date(Date.now()-1000*60*70), open:true }
   ];
+  OPS.requests = [
+    { id:"rq1", tenantId:"tn1", addonId:"addon_whatsapp", status:"pending",
+      note:"Want SMS+WA follow-up on promise-to-pay", by:"ops@northline.in",
+      at:new Date(Date.now()-1000*60*90) },
+    { id:"rq2", tenantId:"tn1", addonId:"addon_webhooks", status:"pending",
+      note:"Push outcomes to Zoho", by:"ops@northline.in",
+      at:new Date(Date.now()-1000*60*40) },
+    { id:"rq3", tenantId:"tn5", addonId:"addon_webhooks", status:"pending",
+      note:"Need attempt events for our ERP", by:"dev@paas.in",
+      at:new Date(Date.now()-1000*60*200) },
+    { id:"rq4", tenantId:"tn4", addonId:"addon_api", status:"approved",
+      note:"KYC batch create", by:"eng@plant.health",
+      at:new Date(Date.now()-1000*60*800) }
+  ];
+  OPS.tenants.forEach(function(t){
+    OPS.requests.forEach(function(r){
+      if(r.tenantId === t.id && r.status === "pending"){
+        ensureTenantFeatures(t);
+        t.addonState[r.addonId] = "pending";
+      }
+    });
+  });
   OPS.usageDays = [
     { day:"Mon", mins:4200, calls:6100 },
     { day:"Tue", mins:4580, calls:6400 },
@@ -1522,6 +1708,15 @@ function tenantById(id){
 }
 function flagById(id){
   for(var i=0;i<OPS.flags.length;i++){ if(OPS.flags[i].id === id) return OPS.flags[i]; }
+  return null;
+}
+function requestById(id){
+  for(var i=0;i<(OPS.requests||[]).length;i++){ if(OPS.requests[i].id === id) return OPS.requests[i]; }
+  return null;
+}
+function tenantAgentById(t, id){
+  ensureTenantFeatures(t);
+  for(var i=0;i<t.agentProfiles.length;i++){ if(t.agentProfiles[i].id === id) return t.agentProfiles[i]; }
   return null;
 }
 function promptById(id){
@@ -2040,11 +2235,19 @@ function callsForCamp(id){
 }
 function applyCallFilters(list, f){
   f = f || {};
+  var now = Date.now();
   return list.filter(function(c){
     if(f.camp && f.camp !== "all" && c.campId !== f.camp) return false;
     if(f.status && f.status !== "all" && currentStatus(c) !== f.status) return false;
     if(f.outcome && f.outcome !== "all" && (c.outcome || "") !== f.outcome) return false;
     if(f.sent && f.sent !== "all" && c.sentiment !== f.sent) return false;
+    if(f.date && f.date !== "all"){
+      var at = c.at ? new Date(c.at).getTime() : 0;
+      var day = 1000*60*60*24;
+      if(f.date === "today" && now - at > day) return false;
+      if(f.date === "7d" && now - at > day*7) return false;
+      if(f.date === "30d" && now - at > day*30) return false;
+    }
     return true;
   });
 }
@@ -3826,11 +4029,12 @@ function viewAgent(a){
     (goal ? '<div class="goal-line"><span class="k">Call goal</span><span class="v clamp2">' + esc(goal) + '</span></div>' : '') +
     '</div>' +
     '<div class="row gap8 wrap">' +
-      '<button class="btn" data-do="testcall" data-v="' + a.id + '">' + I.play + ' Test call</button>' +
+      (canEditAgents() ? '<button class="btn" data-do="testcall" data-v="' + a.id + '">' + I.play + ' Test call</button>' : '') +
       (a.status === "draft"
-        ? '<button class="btn pri" data-do="publish" data-v="' + a.id + '">Publish</button>'
-        : '<button class="btn pri" data-do="newcamp" data-v="' + a.id + '">Use in a campaign</button>') +
-      '<button class="btn ghost" data-do="agentmenu" data-v="' + a.id + '">···</button>' +
+        ? (canPublish() ? '<button class="btn pri" data-do="publish" data-v="' + a.id + '">Publish</button>' : '<span class="pill">Needs owner to publish</span>')
+        : (canRunCampaigns() ? '<button class="btn pri" data-do="newcamp" data-v="' + a.id + '">Use in a campaign</button>' : '')) +
+      (canEditAgents() ? '<button class="btn ghost" data-do="agentmenu" data-v="' + a.id + '">···</button>' : '') +
+      '<span class="role-chip">' + esc(S.role) + '</span>' +
     '</div></div></div>';
 
   h += '<div class="meta-row mb16">' +
@@ -3966,19 +4170,26 @@ function agentVars(a){
   });
   h += '</tbody></table></div>';
 
-  h += '<div class="mt24"><div class="spread mb8"><h3 style="font-size:15px">Daily input template</h3>' +
-    '<button class="btn sm" data-do="dltemplate" data-v="' + a.id + '">Download template</button></div>';
-  h += '<p class="mut mb8" style="font-size:13px">Ops drop this sheet every day. Change columns anytime. Running campaigns keep the mapping they launched with. The file includes one example row.</p>';
-  h += sheetPreview(a);
-  h += '<div class="sheet-cols">';
-  sheetHeaders(a).forEach(function(col){
-    h += '<span class="colchip">' + esc(col) + (col === "phone" ? " *" : "") +
-      (col === "phone" ? "" : ' <button data-do="rmcol" data-v="' + esc(col) + '" aria-label="Remove column">' + I.x + '</button>') +
-      '</span>';
-  });
-  h += '</div>';
-  h += '<div class="row gap8"><input class="fld grow" id="newcol" placeholder="Add a helper column, e.g. contact_id">' +
-       '<button class="btn" data-do="addcol">Add column</button></div></div>';
+  if(featOn("excel_templates")){
+    h += '<div class="mt24"><div class="spread mb8"><h3 style="font-size:15px">Daily input template</h3>' +
+      '<button class="btn sm" data-do="dltemplate" data-v="' + a.id + '">Download template</button></div>';
+    h += '<p class="mut mb8" style="font-size:13px">Ops drop this sheet every day. Change columns anytime. Running campaigns keep the mapping they launched with. The file includes one example row.</p>';
+    h += sheetPreview(a);
+    h += '<div class="sheet-cols">';
+    sheetHeaders(a).forEach(function(col){
+      h += '<span class="colchip">' + esc(col) + (col === "phone" ? " *" : "") +
+        (col === "phone" ? "" : ' <button data-do="rmcol" data-v="' + esc(col) + '" aria-label="Remove column">' + I.x + '</button>') +
+        '</span>';
+    });
+    h += '</div>';
+    if(canEditAgents()){
+      h += '<div class="row gap8"><input class="fld grow" id="newcol" placeholder="Add a helper column, e.g. contact_id">' +
+         '<button class="btn" data-do="addcol">Add column</button></div>';
+    }
+    h += '</div>';
+  } else {
+    h += '<div class="note mt24">' + I.info + '<span>Daily Excel templates are off for this account. Ask Ops to enable them.</span></div>';
+  }
   return h;
 }
 
@@ -4069,9 +4280,9 @@ function viewCampaigns(){
   if(!pick) pick = liveAgents[0];
   var h = '<div class="ph spread"><div><h2>Campaigns</h2>' +
     '<p class="d">Get the template, drop today\'s sheet, run the gate. Reports show current status. Open a contact for retries and reschedules.</p></div>' +
-    '<button class="btn pri" data-do="newcamp">' + I.plus + ' New campaign</button></div>';
+    (canRunCampaigns() ? '<button class="btn pri" data-do="newcamp">' + I.plus + ' New campaign</button>' : '') + '</div>';
 
-  if(liveAgents.length){
+  if(liveAgents.length && featOn("excel_templates") && canRunCampaigns()){
     h += '<div class="daily">';
     h += '<div class="card pad"><div class="lbl mb8">Today\'s list</div>';
     h += '<h3 style="font-size:18px;margin-bottom:8px">Two steps. Upload, then download.</h3>';
@@ -4269,6 +4480,11 @@ function callFilters(){
     h += '<option value="' + s + '"' + (f.sent === s ? " selected" : "") + '>' + s + '</option>';
   });
   h += '</select>';
+  h += '<select class="fld" data-do="filt" data-v="date"><option value="all">Any time</option>';
+  [["today","Today"],["7d","Last 7 days"],["30d","Last 30 days"]].forEach(function(x){
+    h += '<option value="' + x[0] + '"' + (f.date === x[0] ? " selected" : "") + '>' + x[1] + '</option>';
+  });
+  h += '</select>';
   h += '<span class="faint" style="font-size:12px">' + filteredCalls().length + ' contacts</span>';
   h += '</div>';
   return h;
@@ -4391,9 +4607,19 @@ function setTest(){
     h += '</tbody></table>';
   }
   h += '</div>';
-  h += '<div class="card pad mt16"><div class="lbl mb8">Add a number</div>' +
-    '<div class="row gap8"><input class="fld grow" id="tnum" placeholder="+91 98765 43210">' +
-    '<button class="btn" data-do="addtest">Send a code</button></div></div>';
+  if(S.testOtp && S.testOtp.sent){
+    h += '<div class="card pad mt16"><div class="lbl mb8">Enter the code sent to ' + esc(S.testOtp.num) + '</div>' +
+      '<p class="mut mb12" style="font-size:13px">In this prototype the code is <b>1 2 3 4</b>.</p>' +
+      '<div class="otp mb16">';
+    for(var i=0;i<4;i++) h += '<input id="totp' + i + '" inputmode="numeric" maxlength="1" data-totp="' + i + '">';
+    h += '</div><div class="row gap8"><button class="btn pri" data-do="verifytest">Confirm number</button>' +
+      '<button class="btn ghost" data-do="canceltest">Cancel</button></div>' +
+      '<div class="faint mt12" id="terr" style="color:var(--bad)"></div></div>';
+  } else {
+    h += '<div class="card pad mt16"><div class="lbl mb8">Add a number</div>' +
+      '<div class="row gap8"><input class="fld grow" id="tnum" placeholder="+91 98765 43210">' +
+      '<button class="btn" data-do="addtest">Send a code</button></div></div>';
+  }
   return h;
 }
 
@@ -4418,7 +4644,7 @@ function setBlocks(){
 function setAddons(){
   var t = currentTenant();
   var h = '<div class="note mb16">' + I.shield +
-    '<span>Add-ons are enabled by Voxlix Ops for your plan. You configure what is on. Ask support if you need something that is locked.</span></div>';
+    '<span>Request an add-on here. Ops approves it, then you configure and use it. Enabled SKUs unlock product surfaces below.</span></div>';
   if(!t){
     return h + '<div class="card empty"><h3>No tenant linked</h3><p>Load the demo or sign in again.</p></div>';
   }
@@ -4436,22 +4662,92 @@ function setAddons(){
       Object.keys(cfg).forEach(function(k){
         h += '<div class="kv"><span class="k">' + esc(k) + '</span><span class="v mono trunc">' + esc(String(cfg[k])) + '</span></div>';
       });
-      if(!Object.keys(cfg).length) h += '<div class="mut" style="font-size:13px">No config yet. Ops can set endpoints and keys.</div>';
+      if(!Object.keys(cfg).length) h += '<div class="mut" style="font-size:13px">Enabled. Config comes from Ops or the panels below.</div>';
       h += '</div></div>';
     });
+    h += customerAddonSurfaces(t);
   } else {
     h += '<div class="card empty mb16"><h3>No add-ons yet</h3>' +
-      '<p>WhatsApp, API, MCP, webhooks, CRM, and compliance packs can be switched on by Ops when you need them.</p></div>';
+      '<p>Request WhatsApp, API, webhooks, CRM, tools, or compliance below. Ops reviews each ask.</p></div>';
   }
 
   if(offList.length){
-    h += '<div class="lbl mb8 mt16">Available on request</div><div class="card pad">';
+    h += '<div class="lbl mb8 mt16">Request access</div><div class="card pad">';
     offList.forEach(function(a){
-      h += '<div class="toggle-row"><div class="grow min0"><div class="t">' + esc(a.name) + '</div>' +
-        '<div class="d">' + esc(a.desc) + '</div></div>' +
-        '<span class="pill trunc-pill">Locked</span></div>';
+      var st = addonStatus(t, a.id);
+      h += '<div class="toggle-row"><div class="grow min0"><div class="t">' + esc(a.name) +
+        ' <span class="pill trunc-pill" style="margin-left:6px">' + esc(st) + '</span></div>' +
+        '<div class="d">' + esc(a.desc) + '</div></div>';
+      if(st === "pending"){
+        h += '<span class="pill warn">Requested</span>';
+      } else if(st === "rejected"){
+        h += '<button class="btn sm" data-do="reqAddon" data-v="' + a.id + '">Request again</button>';
+      } else {
+        h += '<button class="btn sm pri" data-do="reqAddon" data-v="' + a.id + '">Request</button>';
+      }
+      h += '</div>';
     });
     h += '</div>';
+  }
+  return h;
+}
+
+function customerAddonSurfaces(t){
+  var h = "";
+  if(tenantHas(t, "addon_whatsapp")){
+    var wa = (t.addonCfg && t.addonCfg.whatsapp) || {};
+    h += '<div class="card pad mt16"><div class="spread mb8"><b>WhatsApp follow-ups</b><span class="pill ok">Live</span></div>' +
+      '<p class="mut mb12" style="font-size:13px">Templates fire after a successful disposition. Number ' +
+      esc(wa.number || "not set") + ' · template <span class="mono">' + esc(wa.template || "—") + '</span>.</p>' +
+      '<button class="btn sm" data-do="toast" data-v="Sample WhatsApp send queued for the last promise-to-pay.">Send sample</button></div>';
+  }
+  if(tenantHas(t, "addon_api")){
+    var api = (t.addonCfg && t.addonCfg.api) || {};
+    if(!DB.apiKeys.length){
+      DB.apiKeys = [{ id:"k1", hint: api.keyHint || "vx_live_••••", created:new Date(Date.now()-86400000*3), lastUsed:new Date(Date.now()-3600000) }];
+    }
+    h += '<div class="card pad mt16"><div class="spread mb8"><b>API keys</b>' +
+      '<button class="btn sm" data-do="mintKey">Mint key</button></div>';
+    DB.apiKeys.forEach(function(k){
+      h += '<div class="rcpt-r"><span class="mono">' + esc(k.hint) +
+        '<div class="faint">Created ' + esc(ago(k.created)) + ' · last used ' + esc(ago(k.lastUsed)) + '</div></span>' +
+        '<span class="pill">' + (api.rateLimit||120) + '/min</span></div>';
+    });
+    h += '</div>';
+  }
+  if(tenantHas(t, "addon_webhooks")){
+    var wh = (t.addonCfg && t.addonCfg.webhooks) || {};
+    h += '<div class="card pad mt16"><div class="spread mb8"><b>Webhook endpoint</b>' +
+      '<button class="btn sm" data-do="pingWh">Send test</button></div>' +
+      '<div class="kv mb8"><span class="k">URL</span><span class="v mono trunc">' + esc(wh.url || "Not set by Ops yet") + '</span></div>';
+    var log = (t.webhookLog && t.webhookLog.length) ? t.webhookLog : DB.webhookLog;
+    if(log && log.length){
+      h += '<div class="lbl mb8 mt12">Recent deliveries</div>';
+      log.slice(0,5).forEach(function(w){
+        h += '<div class="rcpt-r"><span>' + esc(w.event) + '<div class="faint">' + esc(ago(w.at)) + '</div></span>' +
+          '<span class="pill' + (w.code>=500?" bad":" ok") + '">' + w.code + '</span></div>';
+      });
+    }
+    h += '</div>';
+  }
+  if(tenantHas(t, "addon_crm")){
+    var crm = (t.addonCfg && t.addonCfg.crm) || {};
+    h += '<div class="card pad mt16"><div class="spread mb8"><b>CRM sync · ' + esc(crm.system || "CRM") + '</b>' +
+      '<button class="btn sm" data-do="crmSync">Sync now</button></div>' +
+      '<p class="mut" style="font-size:13px">Mode: ' + esc(crm.sync || "outcomes") +
+      '. Last run: ' + esc(DB.crmSync.last ? ago(DB.crmSync.last) : "never") +
+      ' · pushed ' + num(DB.crmSync.pushed||0) + ' · failed ' + num(DB.crmSync.failed||0) + '.</p></div>';
+  }
+  if(tenantHas(t, "addon_mcp")){
+    var mcp = (t.addonCfg && t.addonCfg.mcp) || {};
+    h += '<div class="card pad mt16"><b>MCP server</b>' +
+      '<p class="mut mt8" style="font-size:13px">Endpoint <span class="mono">' + esc(mcp.endpoint || "https://mcp.voxlix.in/tenant") +
+      '</span> · ' + (mcp.tools||0) + ' tools exposed. Connect from your IDE with the tenant token Ops issued.</p></div>';
+  }
+  if(tenantHas(t, "addon_compliance")){
+    h += '<div class="card pad mt16"><b>Compliance pack</b>' +
+      '<p class="mut mt8" style="font-size:13px">Extra audit exports and consent packs are on. Download from the Compliance record tab.</p>' +
+      '<button class="btn sm mt8" data-do="stab" data-v="rec">Open compliance record</button></div>';
   }
   return h;
 }
@@ -4466,11 +4762,17 @@ function setTeam(){
       '<td class="mut">' + esc(r[2]) + '</td><td><span class="pill">' + esc(r[3]) + '</span></td></tr>';
   });
   h += '</tbody></table></div>';
+  h += '<div class="card pad mt16"><div class="lbl mb8">Your role in this prototype</div>' +
+    '<div class="row wrap gap8 mb12">' +
+    [["owner","Owner"],["operator","Operator"],["viewer","Viewer"]].map(function(r){
+      return '<button class="chip' + (S.role===r[0]?" on":"") + '" data-do="setrole" data-v="' + r[0] + '">' + r[1] + '</button>';
+    }).join("") + '</div>' +
+    '<p class="faint" style="font-size:12px">Owner publishes and bills. Operator builds and runs. Viewer looks only.</p></div>';
   h += '<div class="card pad mt16"><div class="lbl mb8">Invite somebody</div>' +
-    '<div class="row gap8"><input class="fld grow" id="invmail" placeholder="name@company.in">' +
+    '<div class="row gap8"><input class="fld grow" id="invmail" placeholder="name@company.in"' + (canManageBilling()?"":" disabled") + '>' +
     '<select class="fld" id="invrole" style="width:190px">' +
     '<option>Can run campaigns</option><option>Can build agents</option><option>Can only look</option></select>' +
-    '<button class="btn" data-do="invite">Invite</button></div>' +
+    '<button class="btn" data-do="invite"' + (canManageBilling()?"":" disabled") + '>Invite</button></div>' +
     '<p class="faint mt12" style="font-size:12px">Nobody, at any level, can switch off a compliance rule.</p></div>';
   return h;
 }
@@ -4560,9 +4862,19 @@ function viewDrawer(){
       h += '</div>';
 
       if(c.recording){
-        h += '<div class="rec-bar"><button class="btn sm" data-do="playrec" data-v="' + c.id + '">' + I.play + ' Listen</button>';
-        h += '<div class="wave" aria-hidden="true"><i style="height:55%"></i><i></i><i></i><i></i><i></i><i></i></div>';
-        h += '<span class="faint" style="font-size:12px">Stored in India · 90 days</span></div>';
+        var playing = S.playRec && S.playRec.callId === c.id;
+        var pctPlay = playing ? Math.min(100, Math.round(((S.playRec.idx||0)+1) / Math.max(1,(c.script||[]).length) * 100)) : 0;
+        h += '<div class="rec-bar' + (playing ? " playing" : "") + '">' +
+          '<button class="btn sm" data-do="playrec" data-v="' + c.id + '">' +
+          (playing ? "Pause" : I.play + " Listen") + '</button>';
+        if(playing){
+          h += '<div class="scrub" aria-hidden="true"><i style="width:' + pctPlay + '%"></i></div>';
+          h += '<span class="faint" style="font-size:12px">Line ' + ((S.playRec.idx||0)+1) + '/' + (c.script||[]).length + '</span>';
+        } else {
+          h += '<div class="wave" aria-hidden="true"><i style="height:55%"></i><i></i><i></i><i></i><i></i><i></i></div>';
+          h += '<span class="faint" style="font-size:12px">Stored in India · 90 days</span>';
+        }
+        h += '</div>';
       }
 
       if(c.outputs && Object.keys(c.outputs).length){
@@ -4586,7 +4898,9 @@ function viewDrawer(){
             h += '<span class="pill ok">Added to script</span>';
           } else {
             h += '<div class="row gap8 wrap">';
-            h += '<button class="btn sm pri" data-do="handleissue" data-v="' + c.id + ':' + iss.id + '">Handle in script</button>';
+            if(featOn("postcall_learn") && canEditAgents()){
+              h += '<button class="btn sm pri" data-do="handleissue" data-v="' + c.id + ':' + iss.id + '">Handle in script</button>';
+            }
             h += '<button class="btn sm" data-do="ignoreissue" data-v="' + c.id + ':' + iss.id + '">Ignore</button>';
             h += '</div>';
           }
@@ -4597,8 +4911,9 @@ function viewDrawer(){
 
     if(c.script && c.script.length){
       h += '<div class="lbl mb8' + (c.connected ? ' mt16' : '') + '">Transcript</div>';
-      c.script.forEach(function(l){
-        h += '<div class="tr' + (l[0] === "a" ? " a" : "") + '"><span class="who">' +
+      c.script.forEach(function(l, li){
+        var live = S.playRec && S.playRec.callId === c.id && S.playRec.idx === li;
+        h += '<div class="tr' + (l[0] === "a" ? " a" : "") + (live ? " live" : "") + '"><span class="who">' +
           (l[0] === "a" ? "Agent" : "Them") + '</span><span class="sd">' + esc(l[1]) + '</span></div>';
       });
     } else {
@@ -4835,16 +5150,18 @@ function viewModal(){
    ============================================================ */
 var OPS_NAV = [
   ["overview","Overview",I.home],
+  ["requests","Requests",I.info],
   ["tenants","Customers",I.agent],
   ["platform","Platform",I.gear],
   ["prompts","Prompts",I.blocks],
   ["testing","Testing",I.play],
   ["usage","Usage",I.camp],
-  ["features","Add-ons",I.shield]
+  ["features","Catalog",I.shield]
 ];
 
 function viewAdminShell(){
   var open = openFlags().length;
+  var reqs = pendingRequests().length;
   var h = '<div class="shell"><aside class="side ops" aria-label="Ops console">';
   h += '<div class="side-top"><div class="brand">' + voxMark(28) +
     '<div class="lock"><span class="nm">Voxlix <span class="lix">Ops</span></span>' +
@@ -4854,7 +5171,8 @@ function viewAdminShell(){
   h += '<nav class="nav" aria-label="Ops">';
   OPS_NAV.forEach(function(n){
     var ct = n[0] === "tenants" ? OPS.tenants.length
-           : n[0] === "overview" ? open : 0;
+           : n[0] === "overview" ? open
+           : n[0] === "requests" ? reqs : 0;
     var on = S.aroute === n[0];
     h += '<button class="nav-i' + (on ? " on" : "") + '" data-do="ago" data-v="' + n[0] + '"' +
       (on ? ' aria-current="page"' : "") + '>' +
@@ -4872,10 +5190,11 @@ function viewAdminShell(){
   h += '</div></aside>';
 
   h += '<div class="main"><div class="top">' + adminCrumbs() + '<span class="grow"></span>' +
-    '<span class="ops-badge">' + num(open) + ' open flags</span>' +
+    '<span class="ops-badge">' + num(open) + ' flags · ' + num(reqs) + ' requests</span>' +
     '<button class="btn pri sm" data-do="ago" data-v="overview">Ops home</button></div>';
-  h += '<div class="body' + (S.aroute === "tenants" || S.aroute === "usage" ? " wide" : "") + ' enter" id="main" tabindex="-1">';
+  h += '<div class="body' + (S.aroute === "tenants" || S.aroute === "usage" || S.aroute === "requests" ? " wide" : "") + ' enter" id="main" tabindex="-1">';
   if(S.aroute === "overview")  h += viewOpsOverview();
+  else if(S.aroute === "requests") h += viewOpsRequests();
   else if(S.aroute === "tenants")  h += viewOpsTenants();
   else if(S.aroute === "platform") h += viewOpsPlatform();
   else if(S.aroute === "prompts")  h += viewOpsPrompts();
@@ -4886,7 +5205,7 @@ function viewAdminShell(){
   h += '</div>';
 
   h += '<nav class="mobnav" aria-label="Ops">';
-  OPS_NAV.slice(0,5).forEach(function(n){
+  OPS_NAV.forEach(function(n){
     h += '<button class="' + (S.aroute === n[0] ? "on" : "") + '" data-do="ago" data-v="' + n[0] + '">' +
       n[2] + '<span>' + esc(n[1]) + '</span></button>';
   });
@@ -4895,12 +5214,17 @@ function viewAdminShell(){
 }
 
 function adminCrumbs(){
-  var nm = { overview:"Overview", tenants:"Customers", platform:"Platform", prompts:"Prompts",
-    testing:"Testing", usage:"Usage", features:"Add-ons" }[S.aroute] || "Ops";
+  var nm = { overview:"Overview", requests:"Requests", tenants:"Customers", platform:"Platform", prompts:"Prompts",
+    testing:"Testing", usage:"Usage", features:"Catalog" }[S.aroute] || "Ops";
   if(S.aroute === "tenants" && S.asub){
     var t = tenantById(S.asub);
-    return '<div class="crumb"><button class="up" data-do="ago" data-v="tenants">Customers</button>' +
-      '<span class="sl">/</span><span class="entity-name trunc">' + esc(t ? t.name : "") + '</span></div>';
+    var crumb = '<div class="crumb"><button class="up" data-do="ago" data-v="tenants">Customers</button>' +
+      '<span class="sl">/</span><span class="entity-name trunc">' + esc(t ? t.name : "") + '</span>';
+    if(S.atab && S.atab.agent){
+      var ag = tenantAgentById(t, S.atab.agent);
+      crumb += '<span class="sl">/</span><span class="trunc">' + esc(ag ? ag.name : "Agent") + '</span>';
+    }
+    return crumb + '</div>';
   }
   if(S.aroute === "prompts" && S.asub){
     var p = promptById(S.asub);
@@ -4915,23 +5239,32 @@ function viewOpsOverview(){
   var mins = OPS.tenants.reduce(function(s,t){ return s + t.minsUsed; }, 0);
   var calls = OPS.tenants.reduce(function(s,t){ return s + t.callsToday; }, 0);
   var risk = OPS.tenants.filter(function(t){ return t.status === "risk" || t.status === "watch"; }).length;
+  var reqs = pendingRequests();
   var h = '<div class="ph"><h2>Ops overview</h2>' +
-    '<p class="d">Proactive flags, platform health, and usage across every tenant. Fix issues before customers feel them.</p></div>';
+    '<p class="d">Flags, add-on requests, platform health, and usage. Fix issues before customers feel them.</p></div>';
 
   h += '<div class="dash mb16">' +
     '<div class="tile live"><div class="k">Tenants</div><div class="v">' + OPS.tenants.length + '</div><div class="s">' + risk + ' need attention</div></div>' +
     '<div class="tile"><div class="k">Open flags</div><div class="v">' + open.length + '</div><div class="s">proactive alerts</div></div>' +
-    '<div class="tile"><div class="k">Calls today</div><div class="v">' + num(calls) + '</div><div class="s">all tenants</div></div>' +
-    '<div class="tile"><div class="k">Minutes used</div><div class="v">' + num(mins) + '</div><div class="s">across plans</div></div>' +
+    '<div class="tile"><div class="k">Requests</div><div class="v">' + reqs.length + '</div><div class="s">add-on access waiting</div></div>' +
+    '<div class="tile"><div class="k">Minutes used</div><div class="v">' + num(mins) + '</div><div class="s">' + num(calls) + ' calls today</div></div>' +
     '</div>';
 
   h += '<div class="ops-split">';
   h += '<div><div class="spread mb12"><span class="lbl">Needs you now</span>' +
-    '<button class="btn ghost sm" data-do="ago" data-v="tenants">All customers ' + I.fwd + '</button></div>';
-  if(!open.length){
-    h += '<div class="card pad mut">No open flags. Quiet day.</div>';
+    '<button class="btn ghost sm" data-do="ago" data-v="requests">All requests ' + I.fwd + '</button></div>';
+  if(reqs.length){
+    reqs.slice(0,3).forEach(function(r){
+      var tn = tenantById(r.tenantId); var ad = catalogById(r.addonId);
+      h += '<div class="flag-card sev-med mb8"><div class="grow min0"><div class="sev">request · ' + esc(tn ? tn.name : "") + '</div>' +
+        '<div class="t">' + esc(ad ? ad.name : r.addonId) + '</div><div class="d">' + esc(r.note) + '</div></div>' +
+        '<button class="btn sm pri" data-do="approveReq" data-v="' + r.id + '">Approve</button></div>';
+    });
+  }
+  if(!open.length && !reqs.length){
+    h += '<div class="card pad mut">No open flags or requests. Quiet day.</div>';
   } else {
-    open.slice(0,6).forEach(function(f){ h += flagCard(f); });
+    open.slice(0,5).forEach(function(f){ h += flagCard(f); });
   }
   h += '</div>';
 
@@ -4947,22 +5280,9 @@ function viewOpsOverview(){
   h += '<div class="plat-card"><div class="t">' + esc(OPS.platform.speech.tts) + '</div>' +
     '<div class="d">TTS · interrupt ' + (OPS.platform.interrupt.enabled ? "on" : "off") + '</div>' +
     '<button class="btn sm mt12" data-do="ptab" data-v="speech">Speech</button></div>';
-  h += '<div class="plat-card"><div class="t">' + OPS.platform.compliance.recordingDays + 'd</div>' +
-    '<div class="d">Recording retention · ' + esc(OPS.platform.compliance.storageRegion) + '</div>' +
-    '<button class="btn sm mt12" data-do="ptab" data-v="compliance">Compliance</button></div>';
-  h += '</div>';
-
-  var fail = OPS.tests.filter(function(t){ return t.status === "fail" || t.status === "warn"; });
-  h += '<div class="card pad mt16"><div class="spread mb8"><b>Test suite</b>' +
-    '<button class="btn sm" data-do="ago" data-v="testing">Open</button></div>';
-  if(fail.length){
-    fail.forEach(function(t){
-      h += '<div class="rcpt-r"><span>' + esc(t.name) + '</span>' +
-        '<span class="pill ' + (t.status === "fail" ? "bad" : "warn") + '">' + esc(t.status) + '</span></div>';
-    });
-  } else {
-    h += '<p class="mut" style="font-size:13px">All scenario tests green.</p>';
-  }
+  h += '<div class="plat-card"><div class="t">' + OPS.addons.length + '</div>' +
+    '<div class="d">Commercial SKUs in catalog</div>' +
+    '<button class="btn sm mt12" data-do="ago" data-v="features">Catalog</button></div>';
   h += '</div></div></div>';
   return h;
 }
@@ -4980,6 +5300,35 @@ function flagCard(f){
     '</div></div>';
 }
 
+function viewOpsRequests(){
+  var list = (OPS.requests || []).slice().sort(function(a,b){
+    var o = { pending:0, approved:1, rejected:2 };
+    return (o[a.status]||9) - (o[b.status]||9);
+  });
+  var h = '<div class="ph"><h2>Add-on requests</h2>' +
+    '<p class="d">Customers request access. Approve to unlock the SKU on their account, then enable and configure on the tenant page.</p></div>';
+  if(!list.length) return h + '<div class="card empty"><h3>No requests</h3><p>When a customer asks for an add-on, it lands here.</p></div>';
+  h += '<div class="card"><table class="tbl"><thead><tr><th>When</th><th>Customer</th><th>Add-on</th><th>Note</th><th>Status</th><th></th></tr></thead><tbody>';
+  list.forEach(function(r){
+    var tn = tenantById(r.tenantId); var ad = catalogById(r.addonId);
+    h += '<tr><td class="mut">' + esc(ago(r.at)) + '</td>' +
+      '<td><b>' + esc(tn ? tn.name : r.tenantId) + '</b><div class="faint" style="font-size:12px">' + esc(r.by) + '</div></td>' +
+      '<td>' + esc(ad ? ad.name : r.addonId) + '</td>' +
+      '<td class="mut trunc" style="max-width:220px">' + esc(r.note) + '</td>' +
+      '<td><span class="pill' + (r.status==="pending"?" warn":r.status==="approved"?" ok":"") + '">' + esc(r.status) + '</span></td>' +
+      '<td style="text-align:right"><div class="row gap6" style="justify-content:flex-end">';
+    if(r.status === "pending"){
+      h += '<button class="btn sm pri" data-do="approveReq" data-v="' + r.id + '">Approve</button>' +
+        '<button class="btn sm" data-do="rejectReq" data-v="' + r.id + '">Reject</button>';
+    } else if(r.status === "approved"){
+      h += '<button class="btn sm" data-do="openten" data-v="' + r.tenantId + '">Configure</button>';
+    }
+    h += '</div></td></tr>';
+  });
+  h += '</tbody></table></div>';
+  return h;
+}
+
 function viewOpsTenants(){
   if(S.asub) return viewOpsTenant(tenantById(S.asub));
   var q = (S.tenantQ || "").toLowerCase();
@@ -4988,17 +5337,18 @@ function viewOpsTenants(){
     return t.name.toLowerCase().indexOf(q) >= 0 || t.plan.indexOf(q) >= 0 || t.sector.indexOf(q) >= 0;
   });
   var h = '<div class="ph spread"><div><h2>Customers</h2>' +
-    '<p class="d">Every tenant, health, usage, custom asks, and feature access. Open one to act.</p></div>' +
+    '<p class="d">Org stack, agents, credentials, and entitlements. Open one to configure runtime and add-ons.</p></div>' +
     '<input class="fld" id="tenantq" style="max-width:240px" placeholder="Search tenants" value="' + esc(S.tenantQ||"") + '"></div>';
 
   h += '<div class="card"><table class="tbl"><thead><tr>' +
-    '<th>Customer</th><th>Plan</th><th>Status</th><th class="num">Calls today</th><th class="num">Minutes</th><th class="num">Flags</th><th></th>' +
+    '<th>Customer</th><th>Plan</th><th>Status</th><th class="num">Agents</th><th class="num">Minutes</th><th class="num">Flags</th><th></th>' +
     '</tr></thead><tbody>';
   list.forEach(function(t){
+    ensureTenantFeatures(t);
     var u = pct(t.minsUsed, t.minsCap);
     h += '<tr class="click" data-do="openten" data-v="' + t.id + '">' +
       '<td><b class="entity-name" style="font-size:14px">' + esc(t.name) + '</b>' +
-      '<div class="faint" style="font-size:12px">' + esc(t.sector) + ' · ' + t.users + ' users · ' + t.agents + ' agents</div>' +
+      '<div class="faint" style="font-size:12px">' + esc(t.sector) + ' · ' + t.users + ' users · model ' + esc(t.runtime.model) + '</div>' +
       '<div class="row wrap gap6 mt8">' +
       enabledAddons(t).slice(0,4).map(function(a){
         return '<span class="tenant-chip">' + esc(a.name) + '</span>';
@@ -5007,7 +5357,7 @@ function viewOpsTenants(){
       '</div></td>' +
       '<td><span class="pill trunc-pill">' + esc(t.plan) + '</span></td>' +
       '<td>' + tenantStatusPill(t.status) + '</td>' +
-      '<td class="num">' + num(t.callsToday) + '</td>' +
+      '<td class="num">' + (t.agentProfiles ? t.agentProfiles.length : t.agents) + '</td>' +
       '<td class="num">' + num(t.minsUsed) + '<div class="usage-bar' + (u>=95?" crit":u>=80?" hot":"") + '"><i style="width:' + u + '%"></i></div></td>' +
       '<td class="num">' + t.issues + '</td>' +
       '<td style="text-align:right">' + I.fwd + '</td></tr>';
@@ -5018,6 +5368,12 @@ function viewOpsTenants(){
 
 function viewOpsTenant(t){
   if(!t) return '<div class="card empty"><h3>Not found</h3></div>';
+  ensureTenantFeatures(t);
+  if(S.atab && S.atab.agent){
+    var ag = tenantAgentById(t, S.atab.agent);
+    if(ag) return viewOpsTenantAgent(t, ag);
+  }
+  var tab = S.ttab || "summary";
   var u = pct(t.minsUsed, t.minsCap);
   var flags = OPS.flags.filter(function(f){ return f.tenantId === t.id; });
   var h = '<div class="ph ph-hero"><div class="row gap16">' +
@@ -5025,60 +5381,165 @@ function viewOpsTenant(t){
     '<div class="entity-sub"><strong>' + esc(t.plan) + '</strong> · ' + esc(t.sector) +
     ' · last active ' + esc(ago(t.lastActive)) + '</div></div>' +
     tenantStatusPill(t.status) +
+    '<button class="btn pri" data-do="viewAs" data-v="' + t.id + '">View as tenant</button>' +
     '<button class="btn" data-do="ago" data-v="tenants">Back</button></div></div>';
 
-  h += '<div class="dash mb16">' +
-    '<div class="tile"><div class="k">Users</div><div class="v">' + t.users + '</div></div>' +
-    '<div class="tile"><div class="k">Agents</div><div class="v">' + t.agents + '</div></div>' +
-    '<div class="tile"><div class="k">Answer rate</div><div class="v">' + t.answerRate + '%</div></div>' +
-    '<div class="tile"><div class="k">Minutes</div><div class="v">' + num(t.minsUsed) + '</div>' +
-    '<div class="s">of ' + num(t.minsCap) + ' · ' + u + '%</div></div></div>';
-
-  h += '<div class="ops-split">';
-  h += '<div><span class="lbl">Flags for this tenant</span>';
-  if(!flags.length) h += '<div class="card pad mut mt8">Nothing flagged.</div>';
-  else flags.forEach(function(f){ h += '<div class="mt8">' + flagCard(f) + '</div>'; });
-
-  h += '<div class="card pad mt16"><div class="spread mb8"><b>Custom requirements</b>' +
-    '<button class="btn sm" data-do="addcustom" data-v="' + t.id + '">Add</button></div>';
-  if(!t.custom.length) h += '<p class="mut" style="font-size:13px">No custom asks yet.</p>';
-  t.custom.forEach(function(c,i){
-    h += '<div class="rcpt-r"><span>' + esc(c) + '</span>' +
-      '<button class="btn ghost sm" data-do="rmcustom" data-v="' + t.id + ':' + i + '">' + I.x + '</button></div>';
-  });
-  h += '<div class="row gap8 mt12"><input class="fld grow" id="newcustom" placeholder="e.g. Dedicated Hindi voice">' +
-    '<button class="btn" data-do="addcustom" data-v="' + t.id + '">Save</button></div></div></div>';
-
-  h += '<div><span class="lbl">Product features</span><div class="card pad mt8">';
-  ensureTenantFeatures(t);
-  OPS.features.forEach(function(f){
-    var on = !!t.features[f.id];
-    h += '<div class="toggle-row"><div class="grow min0"><div class="t">' + esc(f.name) + '</div>' +
-      '<div class="d">' + esc(f.desc) + '</div></div>' +
-      '<button class="sw' + (on ? " on" : "") + '" data-do="tenfeat" data-v="' + t.id + ':' + f.id + '" aria-pressed="' + on + '"></button></div>';
+  h += '<div class="tabs">';
+  [["summary","Summary"],["runtime","Runtime"],["agents","Agents"],["addons","Add-ons"],["creds","Credentials"]].forEach(function(x){
+    h += '<button class="tab' + (tab===x[0]?" on":"") + '" data-do="ttab" data-v="' + x[0] + '">' + esc(x[1]) + '</button>';
   });
   h += '</div>';
 
-  h += '<div class="mt16"><span class="lbl">Commercial add-ons</span></div>';
-  h += '<p class="mut mb8" style="font-size:12.5px">WhatsApp, API, MCP, webhooks, CRM, and compliance. Enable only what this customer needs.</p>';
-  h += '<div class="card pad">';
-  OPS.addons.forEach(function(a){
-    var on = !!t.features[a.id];
-    h += '<div class="toggle-row"><div class="grow min0"><div class="t">' + esc(a.name) +
-      ' <span class="pill acc trunc-pill" style="margin-left:6px">Add-on</span></div>' +
-      '<div class="d">' + esc(a.desc) + '</div></div>' +
-      '<button class="sw' + (on ? " on" : "") + '" data-do="tenfeat" data-v="' + t.id + ':' + a.id + '" aria-pressed="' + on + '"></button></div>';
-    if(on) h += addonConfigBlock(t, a);
-  });
-  h += '</div>';
+  if(tab === "summary"){
+    h += '<div class="dash mb16">' +
+      '<div class="tile"><div class="k">Users</div><div class="v">' + t.users + '</div></div>' +
+      '<div class="tile"><div class="k">Agents</div><div class="v">' + t.agentProfiles.length + '</div></div>' +
+      '<div class="tile"><div class="k">Answer rate</div><div class="v">' + t.answerRate + '%</div></div>' +
+      '<div class="tile"><div class="k">Minutes</div><div class="v">' + num(t.minsUsed) + '</div>' +
+      '<div class="s">of ' + num(t.minsCap) + ' · ' + u + '%</div></div></div>';
+    h += '<div class="ops-split"><div><span class="lbl">Flags</span>';
+    if(!flags.length) h += '<div class="card pad mut mt8">Nothing flagged.</div>';
+    else flags.forEach(function(f){ h += '<div class="mt8">' + flagCard(f) + '</div>'; });
+    h += '<div class="card pad mt16"><div class="spread mb8"><b>Custom requirements</b>' +
+      '<button class="btn sm" data-do="addcustom" data-v="' + t.id + '">Add</button></div>';
+    if(!t.custom.length) h += '<p class="mut" style="font-size:13px">No custom asks yet.</p>';
+    t.custom.forEach(function(c,i){
+      h += '<div class="rcpt-r"><span>' + esc(c) + '</span>' +
+        '<button class="btn ghost sm" data-do="rmcustom" data-v="' + t.id + ':' + i + '">' + I.x + '</button></div>';
+    });
+    h += '<div class="row gap8 mt12"><input class="fld grow" id="newcustom" placeholder="e.g. Dedicated Hindi voice">' +
+      '<button class="btn" data-do="addcustom" data-v="' + t.id + '">Save</button></div></div></div>';
+    h += '<div><span class="lbl">Product features</span><div class="card pad mt8">';
+    OPS.features.forEach(function(f){
+      var on = !!t.features[f.id];
+      h += '<div class="toggle-row"><div class="grow min0"><div class="t">' + esc(f.name) + '</div>' +
+        '<div class="d">' + esc(f.desc) + '</div></div>' +
+        '<button class="sw' + (on ? " on" : "") + '" data-do="tenfeat" data-v="' + t.id + ':' + f.id + '" aria-pressed="' + on + '"></button></div>';
+    });
+    h += '</div><div class="card pad mt16"><b>Quick actions</b><div class="row wrap gap8 mt12">' +
+      '<button class="btn sm" data-do="setstatus" data-v="' + t.id + ':healthy">Mark healthy</button>' +
+      '<button class="btn sm" data-do="setstatus" data-v="' + t.id + ':watch">Watch</button>' +
+      '<button class="btn sm dan" data-do="setstatus" data-v="' + t.id + ':risk">At risk</button>' +
+      '<button class="btn sm" data-do="boostmins" data-v="' + t.id + '">+1,000 minutes</button></div></div></div></div>';
+  }
 
-  h += '<div class="card pad mt16"><b>Quick actions</b>' +
-    '<div class="row wrap gap8 mt12">' +
-    '<button class="btn sm" data-do="setstatus" data-v="' + t.id + ':healthy">Mark healthy</button>' +
-    '<button class="btn sm" data-do="setstatus" data-v="' + t.id + ':watch">Watch</button>' +
-    '<button class="btn sm dan" data-do="setstatus" data-v="' + t.id + ':risk">At risk</button>' +
-    '<button class="btn sm" data-do="boostmins" data-v="' + t.id + '">+1,000 minutes</button>' +
-    '</div></div></div></div>';
+  if(tab === "runtime"){
+    var r = t.runtime;
+    h += '<div class="note mb16">' + I.info + '<span>Org defaults for every agent unless an agent override is set. Does not bypass the Pre-Dial Gate.</span></div>';
+    h += '<div class="card pad grid2">';
+    h += '<div><div class="lbl mb8">Default model</div><select class="fld" id="tr_model">';
+    (r.allowedModels || OPS.platform.models.options).forEach(function(o){
+      h += '<option' + (r.model===o?' selected':'') + '>' + esc(o) + '</option>';
+    });
+    h += '</select></div>';
+    h += '<div><div class="lbl mb8">Post-call analyzer</div><select class="fld" id="tr_post">';
+    OPS.platform.models.options.forEach(function(o){
+      h += '<option' + (r.postCall===o?' selected':'') + '>' + esc(o) + '</option>';
+    });
+    h += '</select></div>';
+    h += '<div><div class="lbl mb8">STT</div><select class="fld" id="tr_stt">' +
+      '<option'+(r.stt==="azure_stt"?' selected':'')+'>azure_stt</option>' +
+      '<option'+(r.stt==="deepgram"?' selected':'')+'>deepgram</option>' +
+      '<option'+(r.stt==="sarvam"?' selected':'')+'>sarvam</option></select></div>';
+    h += '<div><div class="lbl mb8">TTS</div><select class="fld" id="tr_tts">' +
+      '<option'+(r.tts==="cartesia"?' selected':'')+'>cartesia</option>' +
+      '<option'+(r.tts==="sarvam"?' selected':'')+'>sarvam</option></select></div>';
+    h += '<div><div class="lbl mb8">Default voice</div><input class="fld" id="tr_voice" value="' + esc(r.voice) + '"></div>';
+    h += '<div><div class="lbl mb8">Endpointing (ms)</div><input class="fld" id="tr_end" type="number" value="' + r.endpointingMs + '"></div>';
+    h += '<div><div class="lbl mb8">Temperature</div><input class="fld" id="tr_temp" type="number" step="0.1" value="' + r.temperature + '"></div>';
+    h += '<div><div class="lbl mb8">Max tokens</div><input class="fld" id="tr_max" type="number" value="' + r.maxTokens + '"></div>';
+    h += '</div>';
+    h += '<div class="toggle-row mt16"><div><div class="t">Staging environment</div><div class="d">Non-prod dials when staging add-on is on</div></div>' +
+      '<button class="sw' + (r.staging?" on":"") + '" data-do="trstaging" data-v="' + t.id + '"></button></div>';
+    h += '<button class="btn pri mt16" data-do="saveruntime" data-v="' + t.id + '">Save org runtime</button>';
+  }
+
+  if(tab === "agents"){
+    h += '<div class="note mb16">' + I.info + '<span>Configure model, speech, tools, and knowledge per agent. Overrides beat org defaults.</span></div>';
+    if(!t.agentProfiles.length) h += '<div class="card empty"><h3>No agents</h3></div>';
+    t.agentProfiles.forEach(function(a){
+      h += '<button class="lcard" data-do="openTenAgent" data-v="' + t.id + ':' + a.id + '">' +
+        markSVG(a.id,"m") +
+        '<span class="grow min0"><span class="t trunc">' + esc(a.name) + '</span>' +
+        '<span class="s trunc">' + esc(a.domain) + ' · ' + esc(a.series) + ' · ' + esc(a.model) +
+        (a.override ? ' · override' : '') + '</span></span>' +
+        '<span class="pill' + (a.status==="live"?" ok":"") + ' trunc-pill">' + esc(a.status) + '</span>' + I.fwd + '</button>';
+    });
+  }
+
+  if(tab === "addons"){
+    h += '<p class="mut mb12" style="font-size:13px">Enable approved add-ons and save config. Pending requests appear on the Requests page.</p>';
+    h += '<div class="card pad">';
+    OPS.addons.forEach(function(a){
+      var st = addonStatus(t, a.id);
+      var on = !!t.features[a.id];
+      h += '<div class="toggle-row"><div class="grow min0"><div class="t">' + esc(a.name) +
+        ' <span class="pill trunc-pill" style="margin-left:6px">' + esc(st) + '</span></div>' +
+        '<div class="d">' + esc(a.desc) + '</div></div>' +
+        '<button class="sw' + (on ? " on" : "") + '" data-do="tenfeat" data-v="' + t.id + ':' + a.id + '"></button></div>';
+      if(on) h += addonConfigBlock(t, a);
+    });
+    h += '</div>';
+  }
+
+  if(tab === "creds"){
+    h += '<div class="card pad"><div class="spread mb12"><b>Credentials</b>' +
+      '<button class="btn sm" data-do="addcred" data-v="' + t.id + '">Add</button></div>';
+    if(!t.credentials.length) h += '<p class="mut">No credentials stored. Enable BYOK to let this tenant bring keys.</p>';
+    t.credentials.forEach(function(c,i){
+      h += '<div class="rcpt-r"><span><b>' + esc(c.kind) + '</b> · ' + esc(c.name) +
+        '<div class="mono faint">' + esc(c.hint) + '</div></span>' +
+        '<button class="btn ghost sm" data-do="rmcred" data-v="' + t.id + ':' + i + '">' + I.x + '</button></div>';
+    });
+    h += '</div>';
+    if(t.webhookLog && t.webhookLog.length){
+      h += '<div class="card pad mt16"><b>Recent webhook deliveries</b>';
+      t.webhookLog.forEach(function(w){
+        h += '<div class="rcpt-r"><span>' + esc(w.event) + '<div class="faint">' + esc(ago(w.at)) + '</div></span>' +
+          '<span class="pill' + (w.code>=500?" bad":" ok") + '">' + w.code + ' · ' + w.ms + 'ms</span></div>';
+      });
+      h += '</div>';
+    }
+  }
+  return h;
+}
+
+function viewOpsTenantAgent(t, a){
+  var h = '<div class="ph ph-hero"><div class="entity-name">' + esc(a.name) + '</div>' +
+    '<div class="entity-sub"><strong>' + esc(t.name) + '</strong> · ' + esc(a.domain) + ' · ' + esc(a.series) + '</div>' +
+    '<div class="row gap8 mt12"><button class="btn" data-do="ttab" data-v="agents">Back to agents</button></div></div>';
+  h += '<div class="card pad grid2">';
+  h += '<div><div class="lbl mb8">Runtime model</div><select class="fld" id="ag_model">';
+  (t.runtime.allowedModels || OPS.platform.models.options).forEach(function(o){
+    h += '<option' + (a.model===o?' selected':'') + '>' + esc(o) + '</option>';
+  });
+  h += '</select></div>';
+  h += '<div><div class="lbl mb8">Voice</div><input class="fld" id="ag_voice" value="' + esc(a.voice) + '"></div>';
+  h += '<div><div class="lbl mb8">STT</div><select class="fld" id="ag_stt">' +
+    '<option'+(a.stt==="azure_stt"?' selected':'')+'>azure_stt</option>' +
+    '<option'+(a.stt==="deepgram"?' selected':'')+'>deepgram</option>' +
+    '<option'+(a.stt==="sarvam"?' selected':'')+'>sarvam</option></select></div>';
+  h += '<div><div class="lbl mb8">TTS</div><select class="fld" id="ag_tts">' +
+    '<option'+(a.tts==="cartesia"?' selected':'')+'>cartesia</option>' +
+    '<option'+(a.tts==="sarvam"?' selected':'')+'>sarvam</option></select></div>';
+  h += '<div><div class="lbl mb8">Temperature</div><input class="fld" id="ag_temp" type="number" step="0.1" value="' + a.temperature + '"></div>';
+  h += '<div><div class="lbl mb8">Max duration (sec)</div><input class="fld" id="ag_maxd" type="number" value="' + a.maxDurationSec + '"></div>';
+  h += '<div><div class="lbl mb8">Server URL</div><input class="fld" id="ag_url" value="' + esc(a.serverUrl||"") + '" placeholder="https://…"></div>';
+  h += '<div><div class="lbl mb8">Voicemail message</div><input class="fld" id="ag_vm" value="' + esc(a.voicemail||"") + '"></div>';
+  h += '</div>';
+  h += '<div class="toggle-row mt16"><div><div class="t">Structured outputs</div><div class="d">Enforce JSON schema on disposition fields</div></div>' +
+    '<button class="sw' + (a.structuredOut?" on":"") + '" data-do="agtoggle" data-v="' + t.id + ':' + a.id + ':structuredOut"></button></div>';
+  h += '<div class="toggle-row"><div><div class="t">Agent-level override</div><div class="d">Ignore org defaults for model and speech</div></div>' +
+    '<button class="sw' + (a.override?" on":"") + '" data-do="agtoggle" data-v="' + t.id + ':' + a.id + ':override"></button></div>';
+  if(tenantHas(t,"addon_tools")){
+    h += '<div class="lbl mb8 mt16">Tools (comma-separated)</div>' +
+      '<input class="fld" id="ag_tools" value="' + esc((a.tools||[]).join(", ")) + '" placeholder="get_invoice, send_link">';
+  }
+  if(tenantHas(t,"addon_knowledge")){
+    h += '<div class="lbl mb8 mt16">Knowledge docs</div>' +
+      '<input class="fld" id="ag_kb" value="' + esc((a.knowledge||[]).join(", ")) + '" placeholder="faq.pdf, pricing.md">';
+  }
+  h += '<button class="btn pri mt16" data-do="saveTenAgent" data-v="' + t.id + ':' + a.id + '">Save agent runtime</button>';
   return h;
 }
 
@@ -5126,6 +5587,23 @@ function addonConfigBlock(t, a){
       }).join("") + '</select></div>' +
       '<div><div class="lbl mb8">Compliance officer</div>' +
       '<input class="fld" id="cfg_' + t.id + '_comp_off" value="' + esc(cfg.officer||"") + '"></div></div>';
+  } else if(a.id === "addon_tools"){
+    h += '<div class="grid2"><div><div class="lbl mb8">Max tools</div>' +
+      '<input class="fld" id="cfg_' + t.id + '_tools_max" type="number" value="' + (cfg.maxTools||8) + '"></div>' +
+      '<div><div class="lbl mb8">Allow domains</div>' +
+      '<input class="fld" id="cfg_' + t.id + '_tools_dom" value="' + esc(cfg.allowDomains||"") + '"></div></div>';
+  } else if(a.id === "addon_knowledge"){
+    h += '<div class="grid2"><div><div class="lbl mb8">Docs indexed</div>' +
+      '<input class="fld" id="cfg_' + t.id + '_kb_docs" type="number" value="' + (cfg.docs||0) + '"></div>' +
+      '<div><div class="lbl mb8">Embed model</div>' +
+      '<input class="fld" id="cfg_' + t.id + '_kb_emb" value="' + esc(cfg.embedModel||"text-embedding-3-small") + '"></div></div>';
+  } else if(a.id === "addon_byok"){
+    h += '<div class="grid2"><div><div class="lbl mb8">LLM key hint</div>' +
+      '<input class="fld" id="cfg_' + t.id + '_byok_llm" value="' + esc(cfg.llm||"") + '"></div>' +
+      '<div><div class="lbl mb8">STT key hint</div>' +
+      '<input class="fld" id="cfg_' + t.id + '_byok_stt" value="' + esc(cfg.stt||"") + '"></div></div>';
+  } else {
+    h += '<p class="mut" style="font-size:13px">No extra fields. Toggle on and use from the customer app.</p>';
   }
   h += '<button class="btn sm" data-do="saveaddcfg" data-v="' + t.id + ':' + a.id + '">Save ' + esc(a.name) + ' config</button>';
   h += '</div>';
@@ -5319,7 +5797,7 @@ function viewOpsUsage(){
 
 function viewOpsFeatures(){
   var h = '<div class="ph"><h2>Add-ons & features</h2>' +
-    '<p class="d">Global defaults for new tenants. Commercial add-ons (WhatsApp, API, MCP, webhooks, CRM, compliance) are off unless a customer needs them. Per-tenant overrides live on each customer page.</p></div>';
+    '<p class="d">Global defaults for new tenants. Commercial SKUs are requestable and off by default. Approve on Requests, enable on the customer page.</p></div>';
 
   h += '<div class="ops-split">';
   h += '<div><span class="lbl">Product features</span><div class="card pad mt8">';
@@ -5330,7 +5808,7 @@ function viewOpsFeatures(){
   });
   h += '</div></div>';
 
-  h += '<div><span class="lbl">Commercial add-ons</span><div class="card pad mt8">';
+  h += '<div><span class="lbl">Commercial catalog</span><div class="card pad mt8">';
   OPS.addons.forEach(function(a){
     var nOn = OPS.tenants.filter(function(t){ ensureTenantFeatures(t); return t.features[a.id]; }).length;
     h += '<div class="toggle-row"><div class="grow min0"><div class="t">' + esc(a.name) +
@@ -5391,7 +5869,7 @@ function viewShell(){
 
   h += '<div class="main"><div class="top">' + crumbs() + '<span class="grow"></span>' +
     '<button class="btn ghost sm" data-do="palette">Jump</button>' +
-    '<button class="btn pri sm" data-do="newagent">' + I.plus + ' New agent</button></div>';
+    (canEditAgents() ? '<button class="btn pri sm" data-do="newagent">' + I.plus + ' New agent</button>' : '') + '</div>';
   h += '<div class="body' + (S.route === "calls" ? " wide" : "") + (S.lastRoute !== S.route ? " enter" : "") + '" id="main" tabindex="-1">';
   if(S.route === "home")      h += viewHome();
   if(S.route === "agents")    h += viewAgents();
@@ -5605,6 +6083,24 @@ function wire(){
     }
   }
 
+  var t0 = document.getElementById("totp0");
+  if(t0){
+    t0.focus();
+    for(var j=0;j<4;j++){
+      (function(n){
+        var el = document.getElementById("totp" + n);
+        if(!el) return;
+        el.addEventListener("input", function(){
+          if(el.value && n < 3) document.getElementById("totp" + (n+1)).focus();
+          if(n === 3) act("verifytest");
+        });
+        el.addEventListener("keydown", function(e){
+          if(e.key === "Backspace" && !el.value && n > 0) document.getElementById("totp" + (n-1)).focus();
+        });
+      })(j);
+    }
+  }
+
   document.querySelectorAll(".drop.file").forEach(function(zone){
     zone.addEventListener("dragover", function(e){
       e.preventDefault();
@@ -5809,9 +6305,9 @@ function act(d, v, el){
     toast(S.mode === "admin" ? "Ops console" : "Customer app");
     return;
   }
-  if(d === "ago"){ S.aroute = v; S.asub = null; render(); return; }
+  if(d === "ago"){ S.aroute = v; S.asub = null; S.ttab = "summary"; if(S.atab) S.atab.agent = null; render(); return; }
   if(d === "ptab"){ S.aroute = "platform"; S.atab.platform = v; render(); return; }
-  if(d === "openten"){ S.aroute = "tenants"; S.asub = v; render(); return; }
+  if(d === "openten"){ S.aroute = "tenants"; S.asub = v; S.ttab = "summary"; if(S.atab) S.atab.agent = null; render(); return; }
   if(d === "openprompt"){ S.aroute = "prompts"; S.asub = v; render(); return; }
   if(d === "ackflag"){
     var fl = flagById(v); if(fl){ fl.open = false; }
@@ -5824,8 +6320,9 @@ function act(d, v, el){
       ensureTenantFeatures(tn);
       tn.features[parts[1]] = !tn.features[parts[1]];
       var item = catalogById(parts[1]);
-      if(tn.features[parts[1]] && item && item.kind === "addon" && !tn.addonCfg[item.configKey]){
-        tn.addonCfg[item.configKey] = {};
+      if(item && item.kind === "addon"){
+        tn.addonState[parts[1]] = tn.features[parts[1]] ? "enabled" : "requestable";
+        if(tn.features[parts[1]] && !tn.addonCfg[item.configKey]) tn.addonCfg[item.configKey] = {};
       }
     }
     render();
@@ -5858,6 +6355,14 @@ function act(d, v, el){
       c.system = val("cfg_"+tid+"_crm_sys"); c.sync = val("cfg_"+tid+"_crm_sync");
     } else if(ad.id === "addon_compliance"){
       c.pack = val("cfg_"+tid+"_comp_pack"); c.officer = val("cfg_"+tid+"_comp_off");
+    } else if(ad.id === "addon_tools"){
+      c.maxTools = parseInt(val("cfg_"+tid+"_tools_max"),10)||8;
+      c.allowDomains = val("cfg_"+tid+"_tools_dom") || "";
+    } else if(ad.id === "addon_knowledge"){
+      c.docs = parseInt(val("cfg_"+tid+"_kb_docs"),10)||0;
+      c.embedModel = val("cfg_"+tid+"_kb_emb") || "text-embedding-3-small";
+    } else if(ad.id === "addon_byok"){
+      c.llm = val("cfg_"+tid+"_byok_llm") || ""; c.stt = val("cfg_"+tid+"_byok_stt") || "";
     }
     render(); toast(ad.name + " config saved."); return;
   }
@@ -5970,6 +6475,145 @@ function act(d, v, el){
     });
     render(); toast("All scenario tests finished."); return;
   }
+
+  if(d === "approveReq"){
+    var rq = requestById(v);
+    if(!rq){ toast("Request not found.", "bad"); return; }
+    rq.status = "approved";
+    var tq = tenantById(rq.tenantId);
+    if(tq){
+      ensureTenantFeatures(tq);
+      tq.features[rq.addonId] = true;
+      tq.addonState[rq.addonId] = "enabled";
+      var adq = catalogById(rq.addonId);
+      if(adq && !tq.addonCfg[adq.configKey]) tq.addonCfg[adq.configKey] = {};
+    }
+    render(); toast("Approved. Configure on the customer page."); return;
+  }
+  if(d === "rejectReq"){
+    var rj = requestById(v);
+    if(!rj){ toast("Request not found.", "bad"); return; }
+    rj.status = "rejected";
+    var tj = tenantById(rj.tenantId);
+    if(tj){ ensureTenantFeatures(tj); tj.addonState[rj.addonId] = "rejected"; }
+    render(); toast("Request rejected."); return;
+  }
+  if(d === "viewAs"){
+    var tv = tenantById(v);
+    if(!tv){ toast("Tenant not found.", "bad"); return; }
+    ensureTenantFeatures(tv);
+    DB.org.name = tv.name; DB.org.plan = tv.plan; DB.org.sector = tv.sector;
+    DB.org.tenantId = tv.id; DB.org.minsUsed = tv.minsUsed; DB.org.minsTotal = tv.minsCap;
+    S.mode = "customer"; S.screen = "app"; S.route = "settings"; S.tab.set = "addons";
+    S.drawer = null; S.modal = null;
+    render(); toast("Viewing as " + tv.name); return;
+  }
+  if(d === "ttab"){
+    S.ttab = v;
+    if(S.atab) S.atab.agent = null;
+    render(); return;
+  }
+  if(d === "openTenAgent"){
+    var oa = v.split(":");
+    S.aroute = "tenants"; S.asub = oa[0];
+    if(!S.atab) S.atab = {};
+    S.atab.agent = oa[1];
+    render(); return;
+  }
+  if(d === "saveruntime"){
+    var trt = tenantById(v); if(!trt) return;
+    ensureTenantFeatures(trt);
+    var r = trt.runtime;
+    r.model = val("tr_model") || r.model;
+    r.postCall = val("tr_post") || r.postCall;
+    r.stt = val("tr_stt") || r.stt;
+    r.tts = val("tr_tts") || r.tts;
+    r.voice = val("tr_voice") || r.voice;
+    r.endpointingMs = parseInt(val("tr_end"),10) || r.endpointingMs;
+    r.temperature = parseFloat(val("tr_temp")); if(isNaN(r.temperature)) r.temperature = 0.4;
+    r.maxTokens = parseInt(val("tr_max"),10) || r.maxTokens;
+    render(); toast("Org runtime saved."); return;
+  }
+  if(d === "trstaging"){
+    var ts2 = tenantById(v); if(!ts2) return;
+    ensureTenantFeatures(ts2);
+    ts2.runtime.staging = !ts2.runtime.staging;
+    render(); return;
+  }
+  if(d === "saveTenAgent"){
+    var sa = v.split(":");
+    var tsa = tenantById(sa[0]); var aga = tenantAgentById(tsa, sa[1]);
+    if(!aga) return;
+    aga.model = val("ag_model") || aga.model;
+    aga.voice = val("ag_voice") || aga.voice;
+    aga.stt = val("ag_stt") || aga.stt;
+    aga.tts = val("ag_tts") || aga.tts;
+    aga.temperature = parseFloat(val("ag_temp")); if(isNaN(aga.temperature)) aga.temperature = 0.4;
+    aga.maxDurationSec = parseInt(val("ag_maxd"),10) || aga.maxDurationSec;
+    aga.serverUrl = val("ag_url") || "";
+    aga.voicemail = val("ag_vm") || "";
+    var toolsEl = document.getElementById("ag_tools");
+    if(toolsEl) aga.tools = toolsEl.value.split(",").map(function(x){ return x.trim(); }).filter(Boolean);
+    var kbEl = document.getElementById("ag_kb");
+    if(kbEl) aga.knowledge = kbEl.value.split(",").map(function(x){ return x.trim(); }).filter(Boolean);
+    render(); toast("Agent runtime saved."); return;
+  }
+  if(d === "agtoggle"){
+    var agp = v.split(":");
+    var tag = tenantById(agp[0]); var agt = tenantAgentById(tag, agp[1]);
+    if(agt){ agt[agp[2]] = !agt[agp[2]]; }
+    render(); return;
+  }
+  if(d === "addcred"){
+    var tc2 = tenantById(v); if(!tc2) return;
+    ensureTenantFeatures(tc2);
+    tc2.credentials.push({ id:nid("c"), kind:"llm", name:"BYOK key", hint:"sk-••••" });
+    render(); toast("Credential placeholder added."); return;
+  }
+  if(d === "rmcred"){
+    var rc2 = v.split(":");
+    var trc = tenantById(rc2[0]);
+    if(trc){ trc.credentials.splice(parseInt(rc2[1],10), 1); }
+    render(); toast("Removed."); return;
+  }
+  if(d === "reqAddon"){
+    var ten = currentTenant();
+    if(!ten){ toast("No tenant linked.", "bad"); return; }
+    ensureTenantFeatures(ten);
+    if(ten.features[v]){ toast("Already enabled."); return; }
+    var exist = (OPS.requests||[]).filter(function(r){ return r.tenantId===ten.id && r.addonId===v && r.status==="pending"; })[0];
+    if(exist){ toast("Already requested."); return; }
+    OPS.requests.push({
+      id:nid("rq"), tenantId:ten.id, addonId:v, status:"pending",
+      note:"Requested from customer Settings", by:DB.user.email, at:new Date()
+    });
+    ten.addonState[v] = "pending";
+    render(); toast("Request sent to Ops."); return;
+  }
+  if(d === "mintKey"){
+    if(!orgHasAddon("addon_api")){ toast("API add-on is off.", "bad"); return; }
+    DB.apiKeys.unshift({ id:nid("k"), hint:"vx_live_" + Math.random().toString(36).slice(2,6) + "••••", created:new Date(), lastUsed:null });
+    render(); toast("API key minted (prototype)."); return;
+  }
+  if(d === "pingWh"){
+    if(!orgHasAddon("addon_webhooks")){ toast("Webhooks add-on is off.", "bad"); return; }
+    var tw = currentTenant();
+    var entry = { at:new Date(), event:"call.completed.test", code:200, ms:180 + Math.floor(Math.random()*400) };
+    if(tw){ ensureTenantFeatures(tw); tw.webhookLog.unshift(entry); }
+    DB.webhookLog.unshift(entry);
+    render(); toast("Test webhook delivered."); return;
+  }
+  if(d === "crmSync"){
+    if(!orgHasAddon("addon_crm")){ toast("CRM add-on is off.", "bad"); return; }
+    DB.crmSync.last = new Date();
+    DB.crmSync.pushed = (DB.crmSync.pushed||0) + 12;
+    DB.crmSync.status = "ok";
+    render(); toast("CRM sync finished."); return;
+  }
+  if(d === "setrole"){
+    S.role = v; render(); toast("Acting as " + v + "."); return;
+  }
+
   if(d === "dlusage"){
     var rows = [["tenant","plan","status","calls_today","mins_used","mins_cap","answer_rate"]];
     OPS.tenants.forEach(function(t){
@@ -6057,6 +6701,7 @@ function act(d, v, el){
   if(d === "open"){ S.route = "agents"; S.sub = v; S.tab.agent = "instr"; S.drawer = null; render(); window.scrollTo(0,0); return; }
   if(d === "opencamp"){ S.route = "campaigns"; S.sub = v; render(); window.scrollTo(0,0); return; }
   if(d === "newagent"){
+    if(!canEditAgents()){ toast("Your role cannot create agents.", "bad"); return; }
     S.route = "home"; S.sub = null; render();
     setTimeout(function(){ var a = document.getElementById("ask"); if(a) a.focus(); }, 80);
     return;
@@ -6385,6 +7030,7 @@ function act(d, v, el){
     a5.disp.splice(parseInt(v,10),1); render(); return;
   }
   if(d === "publish"){
+    if(!canPublish()){ toast("Only an owner can publish.", "bad"); return; }
     var a6 = agentById(v);
     if(!a6.tested){ toast("Test it on your own number first. It takes a minute.", "bad"); act("testcall", v); return; }
     a6.status = "live"; logIt("Agent published", a6.name);
@@ -6445,6 +7091,7 @@ function act(d, v, el){
 
   /* ---------- campaigns ---------- */
   if(d === "newcamp"){
+    if(!canRunCampaigns()){ toast("Your role cannot launch campaigns.", "bad"); return; }
     if(!DB.agents.length){ toast("Build an agent first.", "bad"); act("newagent"); return; }
     var aid0 = v || S.dailyAg || (DB.agents[0] ? DB.agents[0].id : null);
     var ag0 = agentById(aid0);
@@ -6510,6 +7157,7 @@ function act(d, v, el){
   if(d === "pausecamp"){ campById(v).status = "paused"; render(); toast("Paused."); return; }
   if(d === "runcamp"){ var cc = campById(v); cc.status = "running"; render(); runCampaign(cc); return; }
   if(d === "dltemplate"){
+    if(!featOn("excel_templates")){ toast("Excel templates are off for this account.", "bad"); return; }
     var aid = v || val("dailyag") || S.dailyAg || (S.route === "agents" ? S.sub : null);
     var agT = agentById(aid);
     if(!agT){ toast("Pick an agent first.", "bad"); return; }
@@ -6518,12 +7166,41 @@ function act(d, v, el){
   }
   if(d === "dailyag"){ S.dailyAg = v; render(); return; }
   if(d === "upsheet"){
+    if(!featOn("excel_templates")){ toast("Excel templates are off for this account.", "bad"); return; }
+    if(!canRunCampaigns()){ toast("Your role cannot launch campaigns.", "bad"); return; }
     var aidU = v || S.dailyAg || val("dailyag");
     var agU = agentById(aidU);
     if(!agU){ toast("Pick an agent first.", "bad"); return; }
-    var fname = (el && el.files && el.files[0]) ? el.files[0].name : "today.csv";
-    toast("Loaded " + fname + ". Mapping from the saved template.");
-    act("newcamp", aidU); return;
+    var file = el && el.files && el.files[0];
+    var fname = file ? file.name : "today.csv";
+    function openMapped(cols, count){
+      ensureIO(agU);
+      S.modal = {
+        k:"camp", step:1, agentId:agU.id, name:agU.domainLabel + " list",
+        csvCols: cols.join(","), count: count || 2500, map:{},
+        series: agU.series, window: agU.window
+      };
+      (agU.ins||[]).forEach(function(inp){
+        var hit = cols.filter(function(c){ return c.trim().toLowerCase() === inp.key.toLowerCase(); })[0];
+        S.modal.map[inp.key] = hit ? hit.trim() : (cols[0]||"phone");
+      });
+      render();
+      toast("Loaded " + fname + " · " + cols.length + " columns mapped.");
+    }
+    if(file && typeof FileReader !== "undefined"){
+      var reader = new FileReader();
+      reader.onload = function(){
+        var text = String(reader.result || "");
+        var lines = text.split(/\r?\n/).filter(function(x){ return x.trim(); });
+        var cols = (lines[0] || "phone").split(",").map(function(x){ return x.trim().replace(/^"|"$/g,""); });
+        if(cols.indexOf("phone") < 0) cols.unshift("phone");
+        openMapped(cols, Math.max(1, lines.length - 1));
+      };
+      reader.onerror = function(){ openMapped(sheetHeaders(agU), 2500); };
+      reader.readAsText(file);
+      return;
+    }
+    openMapped(sheetHeaders(agU), 2500); return;
   }
   if(d === "addcol"){
     var agC = agentById(S.sub); ensureIO(agC);
@@ -6577,7 +7254,7 @@ function act(d, v, el){
   }
   if(d === "filt"){
     var which = el && el.getAttribute("data-v");
-    if(!S.filters) S.filters = { camp:"all", status:"all", outcome:"all", sent:"all" };
+    if(!S.filters) S.filters = { camp:"all", status:"all", outcome:"all", sent:"all", date:"all" };
     if(which) S.filters[which] = v;
     render(); return;
   }
@@ -6592,9 +7269,31 @@ function act(d, v, el){
     S.drawer = { k:"call", call:cl }; render(); return;
   }
   if(d === "playrec"){
+    var pc = callById(v);
+    if(!pc || !pc.script || !pc.script.length){ toast("No recording transcript.", "bad"); return; }
+    if(S.playRec && S.playRec.callId === v){
+      clearTimeout(S.playRec.timer);
+      S.playRec = null; render(); toast("Paused."); return;
+    }
+    clearTimeout(S.playRec && S.playRec.timer);
+    S.playRec = { callId:v, idx:0, timer:null };
+    function tickRec(){
+      if(!S.playRec || S.playRec.callId !== v) return;
+      render();
+      var call = callById(v);
+      if(!call || S.playRec.idx >= call.script.length - 1){
+        clearTimeout(S.playRec.timer); S.playRec = null; render(); toast("Recording finished."); return;
+      }
+      S.playRec.idx++;
+      S.playRec.timer = setTimeout(tickRec, 900);
+    }
+    render();
+    S.playRec.timer = setTimeout(tickRec, 900);
     toast("Playing recording…", "ok"); return;
   }
   if(d === "handleissue"){
+    if(!featOn("postcall_learn")){ toast("Handle in script is off for this account.", "bad"); return; }
+    if(!canEditAgents()){ toast("Your role cannot edit scripts.", "bad"); return; }
     var hp = v.split(":");
     var hcall = callById(hp[0]), hiss = findIssue(hp[0], hp[1]);
     if(!hcall || !hiss){ toast("Could not open that issue.", "bad"); return; }
@@ -6632,9 +7331,23 @@ function act(d, v, el){
   if(d === "addtest"){
     var tv = val("tnum").replace(/\D/g,"").slice(-10);
     if(tv.length !== 10){ toast("Ten digits, please.", "bad"); return; }
-    DB.testNums.push({ id:nid("t"), num:"+91 " + tv.slice(0,5) + " " + tv.slice(5),
-      label:"Added and confirmed", at:new Date() });
-    logIt("Test number confirmed", "+91 " + tv.slice(0,5) + " xxxxx");
+    S.testOtp = { num:"+91 " + tv.slice(0,5) + " " + tv.slice(5), digits:tv, sent:true };
+    render(); toast("Code sent. Use 1 2 3 4."); return;
+  }
+  if(d === "canceltest"){ S.testOtp = null; render(); return; }
+  if(d === "verifytest"){
+    if(!S.testOtp) return;
+    var code = "";
+    for(var ti=0;ti<4;ti++){ var te = document.getElementById("totp"+ti); code += te ? te.value : ""; }
+    if(code.length < 4) return;
+    if(code !== "1234"){
+      var terr = document.getElementById("terr");
+      if(terr) terr.textContent = "Not that code. It is 1 2 3 4 in this prototype.";
+      return;
+    }
+    DB.testNums.push({ id:nid("t"), num:S.testOtp.num, label:"Added and confirmed", at:new Date() });
+    logIt("Test number confirmed", S.testOtp.num.replace(/\d{5}$/, "xxxxx"));
+    S.testOtp = null;
     render(); toast("Confirmed. A test call can now reach it.", "ok"); return;
   }
   if(d === "rmtest"){
@@ -6642,6 +7355,7 @@ function act(d, v, el){
     render(); toast("Removed."); return;
   }
   if(d === "invite"){
+    if(!canManageBilling()){ toast("Only an owner can invite.", "bad"); return; }
     var im = val("invmail");
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(im)){ toast("That is not an email address.", "bad"); return; }
     DB.team.push({ name:im.split("@")[0].replace(/[._]/g," "), email:im, role:val("invrole") || "Can run campaigns" });
