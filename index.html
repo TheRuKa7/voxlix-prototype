@@ -1346,6 +1346,17 @@ html[data-mode="admin"] .top .ops-badge{max-width:min(220px,40vw); overflow:hidd
 .ag-flow .step.on{border-color:color-mix(in srgb, var(--acc) 40%, var(--line)); background:var(--acc-soft); color:var(--acc-ink);}
 .ag-flow .sep{color:var(--faint);}
 
+.ops-toolbar{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:14px;}
+.ops-toolbar .fld{height:36px; max-width:220px;}
+.ops-toolbar select.fld{max-width:160px;}
+.ops-pager{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:12px; flex-wrap:wrap;}
+.ops-pager .meta{font-size:12.5px; color:var(--mut);}
+.ops-case-row td{vertical-align:top;}
+.ops-case-row .title{font-weight:600; font-size:13.5px;}
+.ops-case-row .detail{font-size:12px; color:var(--mut); margin-top:2px; max-width:420px;}
+.studio-lock{border:1px dashed var(--line); border-radius:14px; padding:16px; margin-bottom:16px; background:var(--panel2);}
+
+
 
 .side.ops .side-top{border-bottom:1px solid var(--line); padding-bottom:14px;}
 </style>
@@ -1409,7 +1420,12 @@ var S = {
   tenantStatus:"all",    /* customers list filter */
   opsMore:false,         /* mobile more menu */
   reqFilt:"pending",    /* requests status filter */
-  editStack:null        /* stt|model|tts picker on Assistant */
+  editStack:null,       /* stt|model|tts picker on Assistant */
+  opsPage:0,
+  opsPageSize:25,
+  opsCaseQ:"",
+  tenantPage:0,
+  tenantPageSize:25
 };
 
 var DB = {
@@ -1525,8 +1541,8 @@ var OPS = {
     { id:"addon_staging", name:"Staging environment", kind:"addon",
       desc:"Non-production dials that never touch live lists",
       defaultOn:false, configKey:"staging", requestable:true },
-    { id:"addon_advanced_models", name:"Advanced models", kind:"addon",
-      desc:"Premium runtime models beyond the plan default",
+    { id:"addon_advanced_models", name:"Runtime studio", kind:"addon",
+      desc:"Customer access to STT/LLM/TTS stack, presets, and cost/latency controls (Ops always has this)",
       defaultOn:false, configKey:"advanced_models", requestable:true }
   ],
   tenants:[],
@@ -1640,6 +1656,10 @@ function currentTenant(){
 function orgHasAddon(id){
   var t = currentTenant();
   return t ? tenantHas(t, id) : false;
+}
+function canUseRuntimeStudio(){
+  if(S.mode === "admin") return true;
+  return featOn("addon_advanced_models");
 }
 function enabledAddons(t){
   ensureTenantFeatures(t);
@@ -1788,6 +1808,24 @@ function seedOps(){
       issues:0, lastActive:new Date(Date.now()-1000*60*180) }
   ];
   OPS.tenants.forEach(ensureTenantFeatures);
+
+  if(OPS.tenants.length < 40){
+    var sectors = ["b2b","retail","logistics","healthcare","ecommerce"];
+    var plans = ["trial","growth","enterprise"];
+    var statuses = ["healthy","healthy","healthy","watch","risk"];
+    for(var si=OPS.tenants.length; si<48; si++){
+      OPS.tenants.push({
+        id:"tnx"+si, name:"Customer " + (1000+si), plan:plans[si%3], sector:sectors[si%5],
+        status:statuses[si%5], users:2+(si%20), agents:1+(si%4),
+        minsUsed:50*si, minsCap:5000, callsToday:10+(si%80), answerRate:50+(si%40),
+        features:feats({}), addonCfg:{}, runtime:defaultRuntime(),
+        agentProfiles:agentsFor([["Agent A","Collections","1601","live"]]),
+        credentials:[], custom:[], issues:si%5===4?2:0,
+        lastActive:new Date(Date.now()-1000*60*(si*7))
+      });
+    }
+    OPS.tenants.forEach(ensureTenantFeatures);
+  }
   OPS.flags = [
     { id:"f1", kind:"capacity", sev:"high", tenantId:"tn4", title:"Minute cap nearly exhausted", detail:"Plant Healthcare used 7,900 of 8,000. Calls may stop mid-campaign tomorrow.", at:new Date(Date.now()-1000*60*40), open:true },
     { id:"f2", kind:"quality", sev:"high", tenantId:"tn4", title:"Answer rate dropped below 50%", detail:"KYC agent answer rate 49% over last 200 dials. Likely window or CLI issue.", at:new Date(Date.now()-1000*60*95), open:true },
@@ -4231,21 +4269,18 @@ function viewAgents(){
 function viewAgent(a){
   if(!a) return '<div class="card empty"><h3>Not found</h3></div>';
   ensureAgentStack(a);
-  var tab = S.tab.agent || "assistant";
-  if(tab === "instr") tab = "assistant";
-  if(tab === "vars") tab = "tools";
-  if(tab === "outcomes") tab = "analysis";
-  if(tab === "set") tab = "advanced";
-  if(tab === "hist") tab = "logs";
+  var tab = S.tab.agent || "script";
+  var mapOld = { assistant:"script", instr:"script", tools:"list", vars:"list", analysis:"outcomes", outcomes:"outcomes", advanced:"settings", set:"settings", logs:"history", hist:"history" };
+  if(mapOld[tab]) tab = mapOld[tab];
   S.tab.agent = tab;
 
   var tested = a.tested;
   var live = a.status === "live";
+  var studio = canUseRuntimeStudio();
   var h = '<div class="ag-head">';
   h += '<div class="grow min0"><div class="title-row">' +
     '<div class="entity-name">' + esc(a.name) + '</div>' +
-    '<span class="pill">v' + a.version + '</span>' +
-    '<span class="ag-id">' + esc(shortId(a.id)) + '</span></div>';
+    '<span class="pill">v' + a.version + '</span></div>';
   h += '<div class="entity-sub" style="margin-top:6px"><strong>' + esc(a.company || DB.org.name) + '</strong> · ' +
     esc(a.domainLabel) + (a.audience ? ' · ' + esc(a.audience) : "") +
     ' · ' + esc(a.series) + ' series</div></div>';
@@ -4267,7 +4302,7 @@ function viewAgent(a){
   h += '</div></div>';
 
   h += '<div class="ag-flow">';
-  h += '<span class="step' + (tab==="assistant"?" on":"") + '">1 · Stack & script</span><span class="sep">→</span>';
+  h += '<span class="step' + (tab==="script"?" on":"") + '">1 · Script</span><span class="sep">→</span>';
   h += '<span class="step' + (tested?" on":"") + '">2 · Talk</span><span class="sep">→</span>';
   h += '<span class="step' + (live?" on":"") + '">3 · Publish</span><span class="sep">→</span>';
   h += '<span class="step">4 · Campaign</span>';
@@ -4276,31 +4311,88 @@ function viewAgent(a){
   h += '</div>';
 
   h += '<div class="ag-tabs">';
-  [["assistant","Assistant"],["logs","Logs"],["tools","Tools"],["analysis","Analysis"],["advanced","Advanced"]].forEach(function(x){
+  [["script","Script"],["list","Your list"],["outcomes","Outcomes"],["settings","Settings"],["history","History"]].forEach(function(x){
     h += '<button class="tab' + (tab===x[0]?" on":"") + '" data-do="atab" data-v="' + x[0] + '">' + esc(x[1]) + '</button>';
   });
-  h += '<span class="grow"></span>';
-  h += '<button class="btn ghost sm" data-do="palette" title="Jump">' + I.copy + '</button>';
   h += '</div>';
 
-  if(tab === "assistant") h += agentAssistant(a);
-  else if(tab === "logs") h += agentLogs(a);
-  else if(tab === "tools") h += agentVars(a);
-  else if(tab === "analysis") h += agentAnalysis(a);
-  else if(tab === "advanced") h += agentAdvanced(a);
+  if(tab === "script") h += agentScript(a, studio);
+  else if(tab === "list") h += agentVars(a);
+  else if(tab === "outcomes") h += agentOutcomes(a);
+  else if(tab === "settings") h += agentAdvanced(a);
+  else if(tab === "history") h += agentLogs(a);
   return h;
 }
 
-function agentAssistant(a){
+function agentScript(a, studio){
+  ensureAgentStack(a);
+  var h = "";
+  if(studio){
+    h += runtimeStudioPanel(a, { scope:"customer" });
+  } else {
+    h += '<div class="studio-lock mb16"><div class="spread"><div><b>Runtime stack</b>' +
+      '<div class="mut mt4" style="font-size:13px">STT, model, and voice are set by Voxlix Ops for your plan. Request <b>Runtime studio</b> if you need to tune cost and latency yourself.</div></div>' +
+      '<button class="btn sm" data-do="reqStudio">Request add-on</button></div>' +
+      '<div class="faint mt12" style="font-size:12px">Current: ' + esc(a.stack.stt.name) + ' · ' + esc(a.stack.model.name) + ' · ' + esc(a.stack.tts.name) + '</div></div>';
+  }
+
+  if(a.qa){
+    h += '<div class="note mb16">' + I.tickC + '<span>QA checked ' + a.qa.checked.length +
+      ' items and fixed ' + a.qa.fixed.length + '. ' +
+      '<button class="btn ghost sm" data-do="showqa" data-v="' + a.id + '">See the check</button></span></div>';
+  }
+  if(!a.f.facts){
+    h += '<div class="note warn mb16">' + I.info + '<span><b>Facts are still blank.</b> Add them under Settings so the agent does not invent details.</span>' +
+      '<button class="btn sm" style="margin-left:auto" data-do="factsheet" data-v="' + a.id + '">Facts</button></div>';
+  }
+
+  h += '<div class="prompt-pane"><div class="ph-row">';
+  h += '<span class="lbl">First message</span>';
+  h += '<select class="fld" style="width:auto;height:32px;min-width:180px" id="afirstmode" data-do="afirstmode" data-v="' + a.id + '">';
+  h += '<option value="assistant_first"' + (a.firstMode==="assistant_first"?" selected":"") + '>Assistant speaks first</option>';
+  h += '<option value="wait"' + (a.firstMode==="wait"?" selected":"") + '>Wait for user</option>';
+  h += '</select>';
+  h += '<span class="grow"></span>';
+  h += '<button class="btn sm ghost" data-do="hearblock" data-v="greet">' + I.play + ' Hear</button>';
+  h += '<button class="btn sm" data-do="savefirst" data-v="' + a.id + '">Save</button>';
+  h += '</div><textarea id="afirst" rows="3" placeholder="Opening line the customer hears…">' + esc(a.f.greet || "") + '</textarea></div>';
+
+  h += '<div class="prompt-pane"><div class="ph-row">';
+  h += '<span class="lbl">System prompt</span>';
+  h += '<span class="grow"></span>';
+  h += '<button class="btn sm" data-do="gensys" data-v="' + a.id + '">Generate</button>';
+  h += '<button class="btn sm pri" data-do="savesys" data-v="' + a.id + '">Save</button>';
+  h += '</div><textarea id="asys" class="tall" placeholder="Identity, style, guardrails, goals…">' + esc(a.systemPrompt || "") + '</textarea></div>';
+
+  h += '<div class="row gap8 wrap"><button class="btn ghost sm" data-do="scriptmode" data-v="spoken">Preview spoken turns</button>';
+  h += '<button class="btn ghost sm" data-do="atab" data-v="settings">Edit blocks</button></div>';
+
+  if(S.scriptMode === "spoken"){
+    h += '<div class="mt16">';
+    spokenTurns(a).forEach(function(turn){
+      var n = wordCount(turn.text);
+      h += '<div class="turn"><div class="spread"><span class="who">' + esc(turn.label) + '</span>' +
+        '<span class="budget' + (n > 30 ? " over" : "") + '">' + n + '/30 words</span></div>' +
+        '<div class="mt8">' + (turn.text ? tokens(fillTokens(turn.text, a)) : '<span class="faint">Empty</span>') + '</div></div>';
+    });
+    h += '</div>';
+  }
+  return h;
+}
+
+function runtimeStudioPanel(a, opts){
+  opts = opts || {};
   ensureAgentStack(a);
   var tot = stackTotals(a);
   var costSum = tot.sttC + tot.llmC + tot.ttsC + tot.telC;
   var latSum = tot.sttL + tot.llmL + tot.ttsL || 1;
   var h = "";
-
+  if(opts.scope === "ops"){
+    h += '<div class="note mb16">' + I.shield + '<span>Ops runtime studio. Changes here set the stack for this tenant agent.</span></div>';
+  }
   h += '<div class="ag-kpi">';
   h += '<div class="block"><div class="k">Cost</div><div class="v">~₹' + (tot.cost * 84).toFixed(2) + ' /min</div>';
-  h += '<div class="stack-bar" title="Telephony · STT · Model · Voice">';
+  h += '<div class="stack-bar">';
   h += '<i class="tel" style="width:' + pct(tot.telC, costSum) + '%"></i>';
   h += '<i class="stt" style="width:' + pct(tot.sttC, costSum) + '%"></i>';
   h += '<i class="llm" style="width:' + pct(tot.llmC, costSum) + '%"></i>';
@@ -4309,8 +4401,7 @@ function agentAssistant(a){
   h += '<div class="stack-bar">';
   h += '<i class="stt" style="width:' + pct(tot.sttL, latSum) + '%"></i>';
   h += '<i class="llm" style="width:' + pct(tot.llmL, latSum) + '%"></i>';
-  h += '<i class="tts" style="width:' + pct(tot.ttsL, latSum) + '%"></i></div></div>';
-  h += '</div>';
+  h += '<i class="tts" style="width:' + pct(tot.ttsL, latSum) + '%"></i></div></div></div>';
 
   h += '<div class="ag-presets">';
   [["balanced","Balanced"],["intelligence","High Intelligence"],["ultrafast","Ultra Fast"],["cost","Cost Saver"],["custom","Customized"]].forEach(function(p){
@@ -4335,53 +4426,7 @@ function agentAssistant(a){
     ["Humanness", String(a.stack.tts.human || "—")]
   ]);
   h += '</div>';
-
-  if(S.editStack){
-    h += stackEditor(a, S.editStack);
-  }
-
-  if(a.qa){
-    h += '<div class="note mb16">' + I.tickC + '<span>QA checked ' + a.qa.checked.length +
-      ' items and fixed ' + a.qa.fixed.length + '. ' +
-      '<button class="btn ghost sm" data-do="showqa" data-v="' + a.id + '">See the check</button></span></div>';
-  }
-  if(!a.f.facts){
-    h += '<div class="note warn mb16">' + I.info + '<span><b>Facts are still blank.</b> Add them under Advanced → Blocks so the agent does not invent details.</span>' +
-      '<button class="btn sm" style="margin-left:auto" data-do="factsheet" data-v="' + a.id + '">Facts</button></div>';
-  }
-
-  h += '<div class="prompt-pane"><div class="ph-row">';
-  h += '<span class="lbl">First message</span>';
-  h += '<select class="fld" style="width:auto;height:32px;min-width:180px" id="afirstmode" data-do="afirstmode" data-v="' + a.id + '">';
-  h += '<option value="assistant_first"' + (a.firstMode==="assistant_first"?" selected":"") + '>Assistant speaks first</option>';
-  h += '<option value="wait"' + (a.firstMode==="wait"?" selected":"") + '>Wait for user</option>';
-  h += '</select>';
-  h += '<span class="grow"></span>';
-  h += '<button class="btn sm ghost" data-do="hearblock" data-v="greet">' + I.play + ' Hear</button>';
-  h += '<button class="btn sm" data-do="savefirst" data-v="' + a.id + '">Save</button>';
-  h += '</div><textarea id="afirst" rows="3" placeholder="Opening line the customer hears…">' + esc(a.f.greet || "") + '</textarea></div>';
-
-  h += '<div class="prompt-pane"><div class="ph-row">';
-  h += '<span class="lbl">System prompt</span>';
-  h += '<span class="pill trunc-pill">Ctrl I</span>';
-  h += '<span class="grow"></span>';
-  h += '<button class="btn sm" data-do="gensys" data-v="' + a.id + '">Generate</button>';
-  h += '<button class="btn sm pri" data-do="savesys" data-v="' + a.id + '">Save</button>';
-  h += '</div><textarea id="asys" class="tall" placeholder="Identity, style, guardrails, goals…">' + esc(a.systemPrompt || "") + '</textarea></div>';
-
-  h += '<div class="row gap8 wrap"><button class="btn ghost sm" data-do="atab" data-v="advanced">Edit blocks & calling rules</button>';
-  h += '<button class="btn ghost sm" data-do="scriptmode" data-v="spoken">Preview spoken turns</button></div>';
-
-  if(S.scriptMode === "spoken"){
-    h += '<div class="mt16">';
-    spokenTurns(a).forEach(function(turn){
-      var n = wordCount(turn.text);
-      h += '<div class="turn"><div class="spread"><span class="who">' + esc(turn.label) + '</span>' +
-        '<span class="budget' + (n > 30 ? " over" : "") + '">' + n + '/30 words</span></div>' +
-        '<div class="mt8">' + (turn.text ? tokens(fillTokens(turn.text, a)) : '<span class="faint">Empty</span>') + '</div></div>';
-    });
-    h += '</div>';
-  }
+  if(S.editStack) h += stackEditor(a, S.editStack);
   return h;
 }
 
@@ -5723,63 +5768,105 @@ function viewOpsOverview(){
   var f = S.opsFilt;
   var all = buildOpsCases();
   var list = filteredOpsCases();
-  var groups = groupOpsCases(list);
+  var q = (S.opsCaseQ || "").toLowerCase();
+  if(q){
+    list = list.filter(function(c){
+      var tn = c.tenantId ? tenantById(c.tenantId) : null;
+      var blob = (c.title + " " + c.detail + " " + (tn ? tn.name : "") + " " + c.kind).toLowerCase();
+      return blob.indexOf(q) >= 0;
+    });
+  }
   var high = all.filter(function(c){ return c.sev === "high"; }).length;
   var risk = OPS.tenants.filter(function(x){ return x.status === "risk" || x.status === "watch"; }).length;
   var reqs = pendingRequests().length;
+  var pageSize = S.opsPageSize || 25;
+  var page = S.opsPage || 0;
+  var pages = Math.max(1, Math.ceil(list.length / pageSize));
+  if(page > pages - 1) page = S.opsPage = pages - 1;
+  if(page < 0) page = S.opsPage = 0;
+  var slice = list.slice(page * pageSize, page * pageSize + pageSize);
+  var from = list.length ? page * pageSize + 1 : 0;
+  var to = Math.min(list.length, (page + 1) * pageSize);
 
   var h = '<div class="ph"><h2>Ops inbox</h2>' +
-    '<p class="d">One queue for flags, add-on requests, and at-risk tenants. Filter by type, severity, or customer — then act.</p></div>';
+    '<p class="d">Search and filter the queue. Designed for large ticket volume — act on a page at a time.</p></div>';
 
   h += '<div class="ops-stat-row">';
-  h += '<button class="ops-stat' + (high ? " crit" : "") + '" data-do="opsFilt" data-v="sev:high"><div class="k">High severity</div><div class="v">' + high + '</div><div class="s">Needs action first</div></button>';
-  h += '<button class="ops-stat" data-do="opsFilt" data-v="type:request"><div class="k">Requests</div><div class="v">' + reqs + '</div><div class="s">Add-on access</div></button>';
-  h += '<button class="ops-stat' + (risk ? " hot" : "") + '" data-do="opsFilt" data-v="type:risk"><div class="k">Tenants</div><div class="v">' + risk + '</div><div class="s">Watch or at risk</div></button>';
-  h += '<button class="ops-stat" data-do="opsFilt" data-v="clear"><div class="k">Open work</div><div class="v">' + all.length + '</div><div class="s">Clear filters</div></button>';
+  h += '<button class="ops-stat' + (high ? " crit" : "") + '" data-do="opsFilt" data-v="sev:high"><div class="k">High</div><div class="v">' + high + '</div><div class="s">Severity</div></button>';
+  h += '<button class="ops-stat" data-do="opsFilt" data-v="type:request"><div class="k">Requests</div><div class="v">' + reqs + '</div><div class="s">Add-ons</div></button>';
+  h += '<button class="ops-stat' + (risk ? " hot" : "") + '" data-do="opsFilt" data-v="type:risk"><div class="k">At risk</div><div class="v">' + risk + '</div><div class="s">Tenants</div></button>';
+  h += '<button class="ops-stat" data-do="opsFilt" data-v="clear"><div class="k">Open</div><div class="v">' + all.length + '</div><div class="s">Clear filters</div></button>';
   h += '</div>';
 
-  h += '<div class="ops-inbox-bar">';
-  h += '<span class="lbl">Type</span>';
-  [["all","All"],["capacity","Capacity"],["quality","Quality"],["delivery","Delivery"],["request","Requests"],["risk","Tenant risk"],["config","Config"]].forEach(function(x){
-    h += '<button class="chip' + (f.type===x[0]?" on":"") + '" data-do="opsFilt" data-v="type:' + x[0] + '">' + x[1] + '</button>';
+  h += '<div class="ops-toolbar">';
+  h += '<input class="fld grow" id="opscaseq" placeholder="Search tickets, customers, keywords…" value="' + esc(S.opsCaseQ||"") + '" autocomplete="off" style="max-width:none;flex:1;min-width:180px">';
+  h += '<select class="fld" data-do="opsFilt" data-v="type">' +
+    [["all","All types"],["capacity","Capacity"],["quality","Quality"],["delivery","Delivery"],["request","Requests"],["risk","Tenant risk"],["config","Config"]].map(function(x){
+      return '<option value="' + x[0] + '"' + (f.type===x[0]?" selected":"") + '>' + x[1] + '</option>';
+    }).join("") + '</select>';
+  h += '<select class="fld" data-do="opsFilt" data-v="sev">' +
+    [["all","Any severity"],["high","High"],["med","Med"],["low","Low"]].map(function(x){
+      return '<option value="' + x[0] + '"' + (f.sev===x[0]?" selected":"") + '>' + x[1] + '</option>';
+    }).join("") + '</select>';
+  h += '<select class="fld" data-do="opsFilt" data-v="tenant" style="max-width:200px"><option value="all">All customers</option>';
+  OPS.tenants.slice().sort(function(a,b){ return a.name.localeCompare(b.name); }).forEach(function(tn){
+    h += '<option value="' + tn.id + '"' + (f.tenant===tn.id?" selected":"") + '>' + esc(tn.name) + '</option>';
   });
-  h += '</div>';
-  h += '<div class="ops-inbox-bar">';
-  h += '<span class="lbl">Severity</span>';
-  [["all","Any"],["high","High"],["med","Med"],["low","Low"]].forEach(function(x){
-    h += '<button class="chip' + (f.sev===x[0]?" on":"") + '" data-do="opsFilt" data-v="sev:' + x[0] + '">' + x[1] + '</button>';
-  });
-  h += '<span class="lbl" style="margin-left:8px">Group</span>';
-  [["type","By type"],["tenant","By tenant"],["sev","By severity"]].forEach(function(x){
-    h += '<button class="chip' + (f.group===x[0]?" on":"") + '" data-do="opsFilt" data-v="group:' + x[0] + '">' + x[1] + '</button>';
-  });
-  h += '</div>';
-  h += '<div class="ops-inbox-bar">';
-  h += '<span class="lbl">Customer</span>';
-  h += '<button class="chip' + (f.tenant==="all"?" on":"") + '" data-do="opsFilt" data-v="tenant:all">All</button>';
-  OPS.tenants.forEach(function(tn){
-    h += '<button class="chip' + (f.tenant===tn.id?" on":"") + '" data-do="opsFilt" data-v="tenant:' + tn.id + '">' + esc(tn.name.split(" ")[0]) + '</button>';
-  });
+  h += '</select>';
+  h += '<select class="fld" data-do="opsFilt" data-v="group">' +
+    [["type","Group: type"],["tenant","Group: customer"],["sev","Group: severity"],["none","Flat list"]].map(function(x){
+      return '<option value="' + x[0] + '"' + (f.group===x[0]?" selected":"") + '>' + x[1] + '</option>';
+    }).join("") + '</select>';
   h += '</div>';
 
   if(!list.length){
-    h += '<div class="card empty"><h3>Queue clear</h3><p>Nothing matches these filters. Clear filters or check platform health below.</p></div>';
-  } else {
-    groups.forEach(function(g){
-      h += '<div class="ops-group-h"><span class="g">' + esc(opsGroupTitle(g.key)) + '</span>' +
-        '<span class="n">' + g.items.length + '</span></div>';
-      g.items.forEach(function(c){ h += opsCaseCard(c); });
-    });
+    h += '<div class="card empty"><h3>Queue clear</h3><p>Nothing matches. Broaden search or clear filters.</p></div>';
+    return h;
   }
 
-  h += '<div class="ops-pulse">';
-  h += '<span class="lbl" style="width:100%;margin-bottom:4px">Shortcuts</span>';
-  h += '<button class="pill" data-do="ago" data-v="requests">All requests</button>';
-  h += '<button class="pill" data-do="ago" data-v="tenants">Customers</button>';
-  h += '<button class="pill" data-do="ago" data-v="platform">Platform</button>';
-  h += '<button class="pill" data-do="ago" data-v="testing">Run tests</button>';
-  h += '<button class="pill" data-do="ago" data-v="usage">Usage</button>';
-  h += '</div>';
+  if(f.group && f.group !== "none"){
+    var groups = groupOpsCases(slice);
+    groups.forEach(function(g){
+      h += '<div class="ops-group-h"><span class="g">' + esc(opsGroupTitle(g.key)) + '</span>' +
+        '<span class="n">' + g.items.length + ' on this page</span></div>';
+      h += opsCaseTable(g.items);
+    });
+  } else {
+    h += opsCaseTable(slice);
+  }
+
+  h += '<div class="ops-pager"><span class="meta">' + from + '–' + to + ' of ' + num(list.length) + ' · page ' + (page+1) + '/' + pages + '</span>' +
+    '<div class="row gap8">' +
+    '<button class="btn sm" data-do="opsPage" data-v="prev"' + (page<=0?" disabled":"") + '>Previous</button>' +
+    '<button class="btn sm" data-do="opsPage" data-v="next"' + (page>=pages-1?" disabled":"") + '>Next</button>' +
+    '</div></div>';
+  return h;
+}
+
+function opsCaseTable(items){
+  var h = '<div class="card mb12"><table class="tbl"><thead><tr>' +
+    '<th>Sev</th><th>Type</th><th>Customer</th><th>Ticket</th><th>Age</th><th></th></tr></thead><tbody>';
+  items.forEach(function(c){
+    var tn = c.tenantId ? tenantById(c.tenantId) : null;
+    h += '<tr class="ops-case-row">';
+    h += '<td><span class="pill' + (c.sev==="high"?" bad":c.sev==="med"?" warn":"") + '">' + esc(c.sev) + '</span></td>';
+    h += '<td><span class="pill trunc-pill">' + esc(opsKindLabel(c.kind)) + '</span></td>';
+    h += '<td class="trunc" style="max-width:140px">' + esc(tn ? tn.name : "Platform") + '</td>';
+    h += '<td><div class="title">' + esc(c.title) + '</div><div class="detail trunc">' + esc(c.detail) + '</div></td>';
+    h += '<td class="mut">' + esc(ago(c.at)) + '</td>';
+    h += '<td style="text-align:right"><div class="row gap6" style="justify-content:flex-end">';
+    if(c.source === "request"){
+      h += '<button class="btn sm pri" data-do="approveReq" data-v="' + c.id + '">Approve</button>';
+      h += '<button class="btn sm" data-do="rejectReq" data-v="' + c.id + '">Reject</button>';
+    } else if(c.source === "flag"){
+      if(tn) h += '<button class="btn sm" data-do="openten" data-v="' + tn.id + '">Open</button>';
+      h += '<button class="btn sm ghost" data-do="ackflag" data-v="' + c.id + '">Ack</button>';
+    } else if(c.source === "risk"){
+      h += '<button class="btn sm pri" data-do="openten" data-v="' + c.tenantId + '">Open</button>';
+    }
+    h += '</div></td></tr>';
+  });
+  h += '</tbody></table></div>';
   return h;
 }
 
@@ -5861,34 +5948,45 @@ function viewOpsTenants(){
   var list = OPS.tenants.filter(function(t){
     if(st !== "all" && t.status !== st) return false;
     if(!q) return true;
-    return t.name.toLowerCase().indexOf(q) >= 0 || t.plan.indexOf(q) >= 0 || t.sector.indexOf(q) >= 0;
+    return t.name.toLowerCase().indexOf(q) >= 0 || t.plan.indexOf(q) >= 0 || (t.sector||"").indexOf(q) >= 0;
   }).slice().sort(function(a,b){
     var rank = { risk:0, watch:1, healthy:2 };
-    return (rank[a.status]||9) - (rank[b.status]||9);
+    var d = (rank[a.status]||9) - (rank[b.status]||9);
+    if(d) return d;
+    return a.name.localeCompare(b.name);
   });
-  var h = '<div class="ph spread"><div><h2>Customers</h2>' +
-    '<p class="d">Sorted by risk. Filter by status, search by name or sector, open one for runtime and add-ons.</p></div>' +
-    '<input class="fld" id="tenantq" style="max-width:240px" placeholder="Search tenants" value="' + esc(S.tenantQ||"") + '" autocomplete="off"></div>';
+  var pageSize = S.tenantPageSize || 25;
+  var page = S.tenantPage || 0;
+  var pages = Math.max(1, Math.ceil(list.length / pageSize));
+  if(page > pages - 1) page = S.tenantPage = pages - 1;
+  var slice = list.slice(page * pageSize, page * pageSize + pageSize);
+  var from = list.length ? page * pageSize + 1 : 0;
+  var to = Math.min(list.length, (page + 1) * pageSize);
 
-  h += '<div class="tenant-filt">';
-  [["all","All"],["risk","At risk"],["watch","Watch"],["healthy","Healthy"]].forEach(function(x){
-    h += '<button class="chip' + (st===x[0]?" on":"") + '" data-do="tenantStatus" data-v="' + x[0] + '">' + x[1] + '</button>';
-  });
-  h += '<span class="faint" style="font-size:12px;margin-left:auto">' + list.length + ' shown</span></div>';
+  var h = '<div class="ph spread"><div><h2>Customers</h2>' +
+    '<p class="d">Search first. Open a tenant for runtime studio, agents, and entitlements.</p></div></div>';
+
+  h += '<div class="ops-toolbar">';
+  h += '<input class="fld grow" id="tenantq" placeholder="Search by name, plan, or sector" value="' + esc(S.tenantQ||"") + '" autocomplete="off" style="max-width:none;flex:1;min-width:180px">';
+  h += '<select class="fld" data-do="tenantStatus">' +
+    [["all","All status"],["risk","At risk"],["watch","Watch"],["healthy","Healthy"]].map(function(x){
+      return '<option value="' + x[0] + '"' + (st===x[0]?" selected":"") + '>' + x[1] + '</option>';
+    }).join("") + '</select>';
+  h += '<span class="faint" style="font-size:12px">' + num(list.length) + ' matches</span></div>';
 
   h += '<div class="card"><table class="tbl"><thead><tr>' +
-    '<th>Customer</th><th>Plan</th><th>Status</th><th class="num">Agents</th><th class="num">Minutes</th><th class="num">Flags</th><th></th>' +
+    '<th>Customer</th><th>Plan</th><th>Status</th><th class="num">Agents</th><th class="num">Minutes</th><th class="num">Open</th><th></th>' +
     '</tr></thead><tbody>';
-  if(!list.length){
+  if(!slice.length){
     h += '<tr><td colspan="7" class="mut pad">No customers match.</td></tr>';
   }
-  list.forEach(function(t){
+  slice.forEach(function(t){
     ensureTenantFeatures(t);
     var u = pct(t.minsUsed, t.minsCap);
     var openN = OPS.flags.filter(function(f){ return f.tenantId === t.id && f.open; }).length;
     h += '<tr class="click" data-do="openten" data-v="' + t.id + '">' +
-      '<td><b class="entity-name" style="font-size:14px">' + esc(t.name) + '</b>' +
-      '<div class="faint" style="font-size:12px">' + esc(t.sector) + ' · ' + t.users + ' users · ' + esc(t.runtime.model) + '</div></td>' +
+      '<td><b>' + esc(t.name) + '</b>' +
+      '<div class="faint" style="font-size:12px">' + esc(t.sector) + ' · ' + t.users + ' users</div></td>' +
       '<td><span class="pill trunc-pill">' + esc(t.plan) + '</span></td>' +
       '<td>' + tenantStatusPill(t.status) + '</td>' +
       '<td class="num">' + (t.agentProfiles ? t.agentProfiles.length : t.agents) + '</td>' +
@@ -5897,6 +5995,11 @@ function viewOpsTenants(){
       '<td style="text-align:right">' + I.fwd + '</td></tr>';
   });
   h += '</tbody></table></div>';
+  h += '<div class="ops-pager"><span class="meta">' + from + '–' + to + ' of ' + num(list.length) + '</span>' +
+    '<div class="row gap8">' +
+    '<button class="btn sm" data-do="tenantPage" data-v="prev"' + (page<=0?" disabled":"") + '>Previous</button>' +
+    '<button class="btn sm" data-do="tenantPage" data-v="next"' + (page>=pages-1?" disabled":"") + '>Next</button>' +
+    '</div></div>';
   return h;
 }
 
@@ -6039,10 +6142,16 @@ function viewOpsTenant(t){
 }
 
 function viewOpsTenantAgent(t, a){
-  var h = '<div class="ph ph-hero"><div class="entity-name">' + esc(a.name) + '</div>' +
-    '<div class="entity-sub"><strong>' + esc(t.name) + '</strong> · ' + esc(a.domain) + ' · ' + esc(a.series) + '</div>' +
-    '<div class="row gap8 mt12"><button class="btn" data-do="ttab" data-v="agents">Back to agents</button></div></div>';
-  h += '<div class="card pad grid2">';
+  ensureAgentStack(a);
+  if(a.model && a.stack) a.stack.model.name = a.model;
+  var h = '<div class="ag-head"><div class="grow min0"><div class="title-row">' +
+    '<div class="entity-name">' + esc(a.name) + '</div>' +
+    '<span class="pill trunc-pill">' + esc(t.name) + '</span>' +
+    '<span class="ag-id">' + esc(shortId(a.id)) + '</span></div>' +
+    '<div class="entity-sub">' + esc(a.domain) + ' · ' + esc(a.series) + ' · Ops runtime studio</div></div>' +
+    '<button class="btn" data-do="ttab" data-v="agents">Back</button></div>';
+  h += runtimeStudioPanel(a, { scope:"ops" });
+  h += '<div class="card pad grid2 mt16">';
   h += '<div><div class="lbl mb8">Runtime model</div><select class="fld" id="ag_model">';
   (t.runtime.allowedModels || OPS.platform.models.options).forEach(function(o){
     h += '<option' + (a.model===o?' selected':'') + '>' + esc(o) + '</option>';
@@ -6447,7 +6556,7 @@ function palItems(){
   ];
   if(S.sub && S.route === "agents"){
     items.push({ t:"Test call", k:"testcall:"+S.sub, hint:"" });
-    items.push({ t:"Script studio", k:"atab:assistant", hint:"" });
+    items.push({ t:"Script studio", k:"atab:script", hint:"" });
   }
   DB.agents.forEach(function(a){
     items.push({ t:a.name, k:"open:"+a.id, hint:"" });
@@ -6540,9 +6649,23 @@ function wire(){
     }
     tq.addEventListener("input", function(){
       S.tenantQ = tq.value;
+      S.tenantPage = 0;
       S.focusId = "tenantq";
       clearTimeout(S._tq);
       S._tq = setTimeout(function(){ render(); }, 220);
+    });
+  }
+  var oq = document.getElementById("opscaseq");
+  if(oq){
+    if(S.focusId === "opscaseq"){
+      try{ oq.focus(); oq.setSelectionRange(oq.value.length, oq.value.length); }catch(e){}
+    }
+    oq.addEventListener("input", function(){
+      S.opsCaseQ = oq.value;
+      S.opsPage = 0;
+      S.focusId = "opscaseq";
+      clearTimeout(S._oq);
+      S._oq = setTimeout(function(){ render(); }, 220);
     });
   }
   var ask = document.getElementById("ask");
@@ -6843,17 +6966,47 @@ function act(d, v, el){
 
   if(d === "opsFilt"){
     if(!S.opsFilt) S.opsFilt = { type:"all", sev:"all", tenant:"all", group:"type" };
-    if(v === "clear"){ S.opsFilt = { type:"all", sev:"all", tenant:"all", group:"type" }; }
+    if(v === "clear"){ S.opsFilt = { type:"all", sev:"all", tenant:"all", group:"type" }; S.opsPage = 0; }
     else {
-      var op = v.split(":");
-      if(op[0] === "type" || op[0] === "sev" || op[0] === "tenant" || op[0] === "group"){
-        S.opsFilt[op[0]] = op.slice(1).join(":");
+      var key = el && el.tagName === "SELECT" ? el.getAttribute("data-v") : null;
+      if(key && (key === "type" || key === "sev" || key === "tenant" || key === "group")){
+        S.opsFilt[key] = v;
+      } else {
+        var op = String(v||"").split(":");
+        if(op[0] === "type" || op[0] === "sev" || op[0] === "tenant" || op[0] === "group"){
+          S.opsFilt[op[0]] = op.slice(1).join(":");
+        }
       }
+      S.opsPage = 0;
     }
     S.aroute = "overview"; S.opsMore = false; render(); return;
   }
+  if(d === "opsPage"){
+    var listP = filteredOpsCases();
+    var qP = (S.opsCaseQ||"").toLowerCase();
+    if(qP) listP = listP.filter(function(c){
+      var tn = c.tenantId ? tenantById(c.tenantId) : null;
+      return (c.title+" "+c.detail+" "+(tn?tn.name:"")+" "+c.kind).toLowerCase().indexOf(qP) >= 0;
+    });
+    var pagesNow = Math.max(1, Math.ceil(listP.length / (S.opsPageSize||25)));
+    if(v === "prev") S.opsPage = Math.max(0, (S.opsPage||0) - 1);
+    if(v === "next") S.opsPage = Math.min(pagesNow - 1, (S.opsPage||0) + 1);
+    render(); return;
+  }
+  if(d === "tenantPage"){
+    if(v === "prev") S.tenantPage = Math.max(0, (S.tenantPage||0) - 1);
+    if(v === "next"){
+      var mx = Math.max(1, Math.ceil(OPS.tenants.length / (S.tenantPageSize||25)));
+      S.tenantPage = Math.min(mx - 1, (S.tenantPage||0) + 1);
+    }
+    render(); return;
+  }
+  if(d === "reqStudio"){
+    S.route = "settings"; S.tab.set = "addons"; S.sub = null;
+    render(); toast("Request Runtime studio from Add-ons."); return;
+  }
   if(d === "reqFilt"){ S.reqFilt = v; render(); return; }
-  if(d === "tenantStatus"){ S.tenantStatus = v; render(); return; }
+  if(d === "tenantStatus"){ S.tenantStatus = v; S.tenantPage = 0; render(); return; }
   if(d === "opsMore"){ S.opsMore = !S.opsMore; render(); return; }
 
   if(d === "ptab"){ S.aroute = "platform"; S.atab.platform = v; render(); return; }
@@ -7248,7 +7401,7 @@ function act(d, v, el){
     S.screen = "composer"; render(); return;
   }
   if(d === "go"){ S.route = v; S.sub = null; S.editField = null; render(); window.scrollTo(0,0); return; }
-  if(d === "open"){ S.route = "agents"; S.sub = v; S.tab.agent = "assistant"; S.drawer = null; render(); window.scrollTo(0,0); return; }
+  if(d === "open"){ S.route = "agents"; S.sub = v; S.tab.agent = "script"; S.drawer = null; render(); window.scrollTo(0,0); return; }
   if(d === "opencamp"){ S.route = "campaigns"; S.sub = v; render(); window.scrollTo(0,0); return; }
   if(d === "newagent"){
     if(!canEditAgents()){ toast("Your role cannot create agents.", "bad"); return; }
@@ -7444,7 +7597,7 @@ function act(d, v, el){
   }
   if(d === "cxopen"){
     var na = S.comp.agent;
-    S.comp = null; S.screen = "app"; S.route = "agents"; S.sub = na.id; S.tab.agent = "assistant";
+    S.comp = null; S.screen = "app"; S.route = "agents"; S.sub = na.id; S.tab.agent = "script";
     render();
     if(v !== "quiet") setTimeout(function(){ act("testcall", na.id); }, 320);
     return;
@@ -7456,8 +7609,13 @@ function act(d, v, el){
   if(d === "agpreset"){
     var pp = v.split(":");
     var ap = agentById(pp[0]);
-    if(!ap || !canEditAgents()){ toast("Cannot change preset.", "bad"); return; }
+    if(!ap || !canEditAgents() || !canUseRuntimeStudio()){ toast("Runtime studio is not enabled for this account.", "bad"); return; }
     applyPreset(ap, pp[1]);
+    if(S.mode === "admin"){
+      if(ap.stack.model) ap.model = ap.stack.model.id || ap.stack.model.name;
+      if(ap.stack.stt) ap.stt = ap.stack.stt.id;
+      if(ap.stack.tts){ ap.tts = "cartesia"; ap.voice = ap.stack.tts.name; }
+    }
     ap.updated = new Date();
     render(); toast(STACK_PRESETS[pp[1]] ? STACK_PRESETS[pp[1]].label + " applied." : "Custom stack."); return;
   }
@@ -7469,7 +7627,7 @@ function act(d, v, el){
   if(d === "setstack"){
     var ss = v.split(":");
     var as2 = agentById(ss[0]); var part = ss[1]; var oid = ss[2];
-    if(!as2 || !canEditAgents()) return;
+    if(!as2 || !canEditAgents() || !canUseRuntimeStudio()){ toast("Runtime studio is not enabled.", "bad"); return; }
     ensureAgentStack(as2);
     var catalog = {
       stt:[
@@ -7535,7 +7693,7 @@ function act(d, v, el){
     var af = agentById(S.modal.agentId || S.sub);
     af.f.facts = factsLines(af).join(" ");
     af.version++; af.history.unshift({ v:af.version, at:new Date(), who:DB.user.name, note:"Filled facts from the sheet. Edit them to match your company." });
-    S.modal = null; S.tab.agent = "advanced"; S.scriptMode = "blocks"; S.editField = "facts";
+    S.modal = null; S.tab.agent = "settings"; S.scriptMode = "blocks"; S.editField = "facts";
     render(); toast("Draft facts inserted. Edit anything that is not true.", "ok"); return;
   }
   if(d === "tok"){
@@ -7577,7 +7735,7 @@ function act(d, v, el){
   }
   if(d === "stab"){ S.tab.set = v; render(); return; }
   if(d === "edit"){
-    if(S.tab.agent !== "instr"){ S.tab.agent = "assistant"; }
+    if(S.tab.agent !== "script" && S.tab.agent !== "settings"){ S.tab.agent = "settings"; }
     S.editField = v; render();
     setTimeout(function(){ var f = document.getElementById("fe"); if(f) f.focus(); }, 40);
     return;
