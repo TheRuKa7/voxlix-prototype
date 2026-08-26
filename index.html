@@ -344,8 +344,9 @@ select.fld{appearance:none; cursor:pointer;
   background:var(--panel2); color:var(--mut); border:1px solid var(--line);
   max-width:100%; flex-shrink:0;
 }
-.pill.trunc-pill{overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:min(220px, 100%);}
+.pill.trunc-pill{overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:min(280px, 100%);}
 .pill.wrap{height:auto; min-height:22px; padding:4px 9px; white-space:normal; line-height:1.35; max-width:100%;}
+.tbl .pill.trunc-pill{max-width:none; white-space:normal; height:auto; min-height:22px; padding:4px 9px; line-height:1.35;}
 .pill.ok{background:var(--ok-soft); color:var(--ok-t); border-color:transparent;}
 .pill.bad{background:var(--bad-soft); color:var(--bad-t); border-color:transparent;}
 .pill.warn{background:var(--warn-soft); color:var(--warn); border-color:transparent;}
@@ -863,20 +864,25 @@ hr.sep{border:0; border-top:1px solid var(--line); margin:20px 0;}
 /* ============================================================
    TABLES / LISTS
    ============================================================ */
-.tbl{width:100%; border-collapse:collapse; font-size:13.5px;}
+.tbl{width:100%; border-collapse:collapse; font-size:13.5px; table-layout:auto;}
 .tbl th{
   text-align:left; font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:var(--faint);
   font-weight:600; padding:0 14px 9px; border-bottom:1px solid var(--line); white-space:nowrap;
 }
-.tbl td{padding:13px 14px; border-bottom:1px solid var(--line); vertical-align:middle; max-width:220px;}
-.tbl td:last-child,.tbl th:last-child{max-width:none;}
+.tbl td{
+  padding:13px 14px; border-bottom:1px solid var(--line); vertical-align:top;
+  white-space:normal; overflow-wrap:anywhere; word-break:break-word; max-width:none;
+}
 .tbl .mono{word-break:break-all;}
-.tbl td.trunc-cell{overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:180px;}
+.tbl td.trunc-cell{max-width:280px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.tbl td.nowrap{white-space:nowrap; overflow-wrap:normal; word-break:normal;}
 .tbl tbody tr{transition:background .1s;}
 .tbl tbody tr.click{cursor:pointer;}
 .tbl tbody tr.click:hover{background:var(--panel2);}
-.tbl td.num{text-align:right; font-family:var(--mono); font-size:12.5px;}
+.tbl td.num{text-align:right; font-family:var(--mono); font-size:12.5px; white-space:nowrap; vertical-align:middle;}
 .tbl th.num{text-align:right;}
+.tbl .title{font-weight:600; line-height:1.35;}
+.tbl .detail{font-size:12px; color:var(--mut); margin-top:3px; line-height:1.45; white-space:normal;}
 
 .lcard{
   display:flex; align-items:center; gap:14px; padding:15px 17px; border-radius:14px;
@@ -1140,22 +1146,44 @@ html[data-mode="admin"] .nav-i[aria-current="page"]{
   background:color-mix(in srgb, var(--tel) 14%, var(--panel));
   color:var(--tel);
 }
-.modebar{
-  position:fixed; top:10px; right:14px; z-index:120;
-  display:inline-flex; align-items:center; gap:2px; padding:3px;
-  border-radius:999px; border:1px solid var(--line);
-  background:color-mix(in srgb, var(--panel) 92%, transparent);
-  backdrop-filter:blur(12px); box-shadow:var(--shadow);
+/* Prototype debugger — not product chrome */
+.dbg-fab{
+  position:fixed; left:14px; bottom:14px; z-index:120;
+  height:36px; padding:0 12px 0 10px; border-radius:999px;
+  display:inline-flex; align-items:center; gap:8px;
+  border:1px solid var(--line2); background:var(--panel); color:var(--ink);
+  font-size:12px; font-weight:700; letter-spacing:.04em; text-transform:uppercase;
+  box-shadow:var(--shadow); font-family:var(--mono);
 }
-.modebar button{
-  height:30px; padding:0 12px; border-radius:999px; font-size:12px; font-weight:600;
-  color:var(--mut);
+.dbg-fab .lamp{width:8px; height:8px; border-radius:50%; background:var(--warn); flex:none;}
+html[data-mode="admin"] .dbg-fab .lamp{background:var(--tel);}
+.dbg-fab:hover{border-color:var(--ink);}
+.dbg-panel{
+  position:fixed; left:14px; bottom:58px; z-index:121; width:min(360px, calc(100vw - 28px));
+  max-height:min(72vh, 640px); overflow-y:auto;
+  border:1px solid var(--line2); border-radius:14px; background:var(--panel);
+  box-shadow:var(--shadow-lg); padding:12px 12px 14px;
 }
-.modebar button.on{
-  background:var(--ink); color:var(--bg);
+.dbg-panel .dbg-h{
+  display:flex; align-items:center; gap:8px; margin-bottom:10px;
+  font-family:var(--mono); font-size:11px; font-weight:700; letter-spacing:.08em;
+  text-transform:uppercase; color:var(--faint);
 }
-html[data-mode="admin"] .modebar button.on{
-  background:var(--tel); color:#fff;
+.dbg-panel .dbg-h button{margin-left:auto; color:var(--mut);}
+.dbg-sec{margin-top:12px; padding-top:10px; border-top:1px solid var(--line);}
+.dbg-sec:first-of-type{margin-top:0; padding-top:0; border-top:0;}
+.dbg-sec .k{
+  font-size:10px; font-weight:700; letter-spacing:.12em; text-transform:uppercase;
+  color:var(--faint); margin-bottom:8px;
+}
+.dbg-sec .row{flex-wrap:wrap;}
+.dbg-panel .chip{height:28px; font-size:12px;}
+.dbg-panel select.fld{height:32px; font-size:12.5px; width:100%;}
+.dbg-meta{font-size:11.5px; color:var(--mut); line-height:1.45; margin-top:8px;}
+.dbg-meta b{color:var(--ink); font-weight:600;}
+@media (max-width:720px){
+  .dbg-fab{bottom:72px;}
+  .dbg-panel{bottom:116px;}
 }
 .ops-badge{
   display:inline-flex; align-items:center; gap:6px; height:22px; padding:0 9px;
@@ -1353,7 +1381,9 @@ html[data-mode="admin"] .top .ops-badge{max-width:min(220px,40vw); overflow:hidd
 .ops-pager .meta{font-size:12.5px; color:var(--mut);}
 .ops-case-row td{vertical-align:top;}
 .ops-case-row .title{font-weight:600; font-size:13.5px;}
-.ops-case-row .detail{font-size:12px; color:var(--mut); margin-top:2px; max-width:420px;}
+.ops-case-row .detail{font-size:12px; color:var(--mut); margin-top:2px; max-width:none; white-space:normal;}
+.ops-case-row td:nth-child(3),
+.ops-case-row td:nth-child(4){min-width:140px;}
 .studio-lock{border:1px dashed var(--line); border-radius:14px; padding:16px; margin-bottom:16px; background:var(--panel2);}
 
 
@@ -1425,7 +1455,9 @@ var S = {
   opsPageSize:25,
   opsCaseQ:"",
   tenantPage:0,
-  tenantPageSize:25
+  tenantPageSize:25,
+  plan:"solo",           /* onboarding plan pick: solo | team */
+  debugOpen:false        /* prototype debugger panel */
 };
 
 var DB = {
@@ -1904,10 +1936,65 @@ function integStatusPill(st){
   return '<span class="pill">Off</span>';
 }
 function modeToggle(){
-  if(S.screen === "pre") return "";
-  return '<div class="modebar" role="group" aria-label="Product mode">' +
-    '<button class="' + (S.mode === "customer" ? "on" : "") + '" data-do="mode" data-v="customer">Customer</button>' +
-    '<button class="' + (S.mode === "admin" ? "on" : "") + '" data-do="mode" data-v="admin">Ops</button></div>';
+  /* Product chrome never exposes Ops ↔ Customer. Use the debugger. */
+  return viewDebugMenu();
+}
+function viewDebugMenu(){
+  var mode = S.mode === "admin" ? "ops" : "customer";
+  var orgPlan = (DB.org && DB.org.plan) || "trial";
+  var t = currentTenant();
+  var studioOn = t ? !!t.features.addon_advanced_models : featOn("addon_advanced_models");
+  var h = '<button class="dbg-fab" data-do="dbgToggle" title="Prototype debugger" aria-expanded="' + (S.debugOpen?"true":"false") + '">' +
+    '<span class="lamp"></span>Debug</button>';
+  if(!S.debugOpen) return h;
+
+  h += '<div class="dbg-panel" role="dialog" aria-label="Prototype debugger">';
+  h += '<div class="dbg-h"><span>View debugger</span><button type="button" data-do="dbgToggle" aria-label="Close">' + I.x + '</button></div>';
+
+  h += '<div class="dbg-sec"><div class="k">Console</div><div class="row gap6">';
+  h += '<button class="chip' + (mode==="customer"?" on":"") + '" data-do="mode" data-v="customer">Customer</button>';
+  h += '<button class="chip' + (mode==="ops"?" on":"") + '" data-do="mode" data-v="admin">Ops</button>';
+  h += '</div></div>';
+
+  h += '<div class="dbg-sec"><div class="k">Journey</div><div class="row gap6">';
+  h += '<button class="chip" data-do="dbgNewUser">New user</button>';
+  h += '<button class="chip" data-do="demo">Filled demo</button>';
+  h += '<button class="chip" data-do="dbgComposer">Composer</button>';
+  h += '</div></div>';
+
+  h += '<div class="dbg-sec"><div class="k">Customer role</div><div class="row gap6">';
+  [["owner","Owner"],["operator","Operator"],["viewer","Viewer"]].forEach(function(r){
+    h += '<button class="chip' + (S.role===r[0]?" on":"") + '" data-do="setrole" data-v="' + r[0] + '">' + r[1] + '</button>';
+  });
+  h += '</div></div>';
+
+  h += '<div class="dbg-sec"><div class="k">Signup plan</div><div class="row gap6">';
+  h += '<button class="chip' + (S.plan!=="team"?" on":"") + '" data-do="plan" data-v="solo">Solo</button>';
+  h += '<button class="chip' + (S.plan==="team"?" on":"") + '" data-do="plan" data-v="team">Team</button>';
+  h += '</div></div>';
+
+  h += '<div class="dbg-sec"><div class="k">Org commercial plan</div><div class="row gap6">';
+  [["trial","Trial"],["growth","Growth"],["enterprise","Enterprise"]].forEach(function(p){
+    h += '<button class="chip' + (orgPlan===p[0]?" on":"") + '" data-do="dbgOrgPlan" data-v="' + p[0] + '">' + p[1] + '</button>';
+  });
+  h += '</div></div>';
+
+  h += '<div class="dbg-sec"><div class="k">View as tenant</div>';
+  h += '<select class="fld" data-do="dbgAsTenant"><option value="">— select —</option>';
+  (OPS.tenants || []).slice().sort(function(a,b){ return a.name.localeCompare(b.name); }).forEach(function(tn){
+    h += '<option value="' + tn.id + '"' + (DB.org.tenantId===tn.id?" selected":"") + '>' + esc(tn.name) + ' · ' + esc(tn.plan) + '</option>';
+  });
+  h += '</select></div>';
+
+  h += '<div class="dbg-sec"><div class="k">Feature shortcuts</div><div class="row gap6">';
+  h += '<button class="chip' + (studioOn?" on":"") + '" data-do="dbgStudio">' + (studioOn?"Studio on":"Studio off") + '</button>';
+  h += '<button class="chip" data-do="theme" data-v="' + (S.theme==="light"?"dark":"light") + '">' + (S.theme==="light"?"Dark":"Light") + '</button>';
+  h += '</div></div>';
+
+  h += '<div class="dbg-meta">Screen <b>' + esc(S.screen) + '</b> · mode <b>' + esc(S.mode) + '</b> · role <b>' + esc(S.role) + '</b>' +
+    '<br>Org <b>' + esc(DB.org.name) + '</b> · plan <b>' + esc(orgPlan) + '</b> · tenant <b>' + esc(DB.org.tenantId||"—") + '</b></div>';
+  h += '</div>';
+  return h;
 }
 
 /* ---------- escaping and formatting ---------- */
@@ -5694,7 +5781,6 @@ function viewAdminShell(){
   h += '</nav>';
 
   h += '<div class="side-foot">';
-  h += '<button class="mini" data-do="mode" data-v="customer"><span class="grow" style="text-align:left">Customer app</span>' + I.fwd + '</button>';
   h += '<button class="mini" data-do="theme" data-v="' + (S.theme === "light" ? "dark" : "light") + '">' +
     (S.theme === "light" ? I.moon : I.sun) + '<span>' + (S.theme === "light" ? "Dark" : "Light") + '</span></button>';
   h += '<button class="mini" style="cursor:default"><span class="avat">OP</span>' +
@@ -5851,8 +5937,8 @@ function opsCaseTable(items){
     h += '<tr class="ops-case-row">';
     h += '<td><span class="pill' + (c.sev==="high"?" bad":c.sev==="med"?" warn":"") + '">' + esc(c.sev) + '</span></td>';
     h += '<td><span class="pill trunc-pill">' + esc(opsKindLabel(c.kind)) + '</span></td>';
-    h += '<td class="trunc" style="max-width:140px">' + esc(tn ? tn.name : "Platform") + '</td>';
-    h += '<td><div class="title">' + esc(c.title) + '</div><div class="detail trunc">' + esc(c.detail) + '</div></td>';
+    h += '<td>' + esc(tn ? tn.name : "Platform") + '</td>';
+    h += '<td><div class="title">' + esc(c.title) + '</div><div class="detail">' + esc(c.detail) + '</div></td>';
     h += '<td class="mut">' + esc(ago(c.at)) + '</td>';
     h += '<td style="text-align:right"><div class="row gap6" style="justify-content:flex-end">';
     if(c.source === "request"){
@@ -5926,7 +6012,7 @@ function viewOpsRequests(){
     h += '<tr><td class="mut">' + esc(ago(r.at)) + '</td>' +
       '<td><b>' + esc(tn ? tn.name : r.tenantId) + '</b><div class="faint" style="font-size:12px">' + esc(r.by) + '</div></td>' +
       '<td>' + esc(ad ? ad.name : r.addonId) + '</td>' +
-      '<td class="mut trunc" style="max-width:220px">' + esc(r.note) + '</td>' +
+      '<td class="mut">' + esc(r.note) + '</td>' +
       '<td><span class="pill' + (r.status==="pending"?" warn":r.status==="approved"?" ok":"") + '">' + esc(r.status) + '</span></td>' +
       '<td style="text-align:right"><div class="row gap6" style="justify-content:flex-end">';
     if(r.status === "pending"){
@@ -6502,7 +6588,6 @@ function viewShell(){
     pct(DB.org.minsUsed, DB.org.minsTotal) + '%"></i></div>' +
     '<div class="faint mt4" style="font-size:11px">' + num(DB.org.minsTotal - DB.org.minsUsed) + ' minutes left</div>' +
     '</span></div>';
-  h += '<button class="mini" data-do="mode" data-v="admin"><span class="grow" style="text-align:left">Ops console</span><span class="ops-badge" style="height:18px;font-size:9px">Admin</span></button>';
   h += '<button class="mini" data-do="palette"><span class="grow" style="text-align:left">Jump</span><kbd class="mono faint">⌘K</kbd></button>';
   h += '<button class="mini" data-do="theme" data-v="' + (S.theme === "light" ? "dark" : "light") + '">' +
     (S.theme === "light" ? I.moon : I.sun) + '<span>' + (S.theme === "light" ? "Dark" : "Light") + '</span></button>';
@@ -6941,7 +7026,7 @@ function loadDemo(){
   parseHash();
   render();
   runCampaign(camp);
-  return "Demo account loaded. Toggle Ops in the top-right for the admin console.";
+  return "Demo account loaded. Open Debug (bottom-left) to switch Ops / roles / plans.";
 }
 
 function act(d, v, el){
@@ -6960,6 +7045,56 @@ function act(d, v, el){
     }
     render();
     toast(S.mode === "admin" ? "Ops console" : "Customer app");
+    return;
+  }
+  if(d === "dbgToggle"){
+    S.debugOpen = !S.debugOpen;
+    render(); return;
+  }
+  if(d === "dbgNewUser"){
+    DB.org = { name:"Your company", sector:null, plan:"trial", minsUsed:0, minsTotal:500, tenantId:"tn1" };
+    DB.user = { name:"New user", email:"you@company.in", initials:"NU" };
+    DB.agents = []; DB.campaigns = []; DB.calls = []; DB.numbers = []; DB.testNums = [];
+    DB.blocks = []; DB.team = []; DB.audit = []; DB.webhookLog = []; DB.apiKeys = [];
+    S.screen = "pre"; S.pre = "auth"; S.preStep = 0; S.mode = "customer";
+    S.comp = null; S.modal = null; S.drawer = null; S.palette = false;
+    S.role = "owner"; S.plan = "solo"; S.authEmail = ""; S.homeDraft = "";
+    S.qual = { role:null, volume:null, phone:"", otp:"", sent:false };
+    S.route = "home"; S.sub = null;
+    try{ history.replaceState(null, "", location.pathname + location.search); }catch(e){}
+    render(); toast("New user onboarding."); return;
+  }
+  if(d === "dbgComposer"){
+    if(!DB.agents.length) loadDemo();
+    S.mode = "customer"; S.screen = "app"; S.route = "home"; S.sub = null;
+    S.modal = null; S.drawer = null;
+    render();
+    act("newagent");
+    return;
+  }
+  if(d === "dbgOrgPlan"){
+    var caps = { trial:500, growth:8000, enterprise:50000 };
+    DB.org.plan = v;
+    DB.org.minsTotal = caps[v] || DB.org.minsTotal;
+    if(DB.org.minsUsed > DB.org.minsTotal) DB.org.minsUsed = Math.floor(DB.org.minsTotal * 0.4);
+    var ot = currentTenant();
+    if(ot){ ot.plan = v; ot.minsCap = DB.org.minsTotal; }
+    render(); toast("Org plan → " + v); return;
+  }
+  if(d === "dbgAsTenant"){
+    if(!v) return;
+    act("viewAs", v);
+    return;
+  }
+  if(d === "dbgStudio"){
+    seedOps();
+    var st = currentTenant();
+    if(!st){ toast("No tenant linked.", "bad"); return; }
+    ensureTenantFeatures(st);
+    st.features.addon_advanced_models = !st.features.addon_advanced_models;
+    st.addonState.addon_advanced_models = st.features.addon_advanced_models ? "enabled" : "requestable";
+    render();
+    toast(st.features.addon_advanced_models ? "Runtime studio enabled" : "Runtime studio off");
     return;
   }
   if(d === "ago"){ S.aroute = v; S.asub = null; S.ttab = "summary"; if(S.atab) S.atab.agent = null; S.opsMore = false; render(); return; }
