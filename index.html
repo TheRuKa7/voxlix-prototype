@@ -1901,45 +1901,55 @@ var OPS = {
   ],
   addons:[
     { id:"addon_whatsapp", name:"WhatsApp", kind:"addon",
-      desc:"Follow-ups after a call. One number included from Pro; this SKU is for an extra number or Trial unlock.",
+      desc:"Follow-ups after a call. Fixed price · 1 number included from Pro (extra numbers billed as this SKU).",
       defaultOn:false, configKey:"whatsapp", requestable:true, priceInr:2999, priceUnit:"mo",
+      usageCap:"Fixed · 1 WhatsApp number",
       includedIn:["pro","ultimate","pro_ent","ult_ent"], group:"channels" },
     { id:"addon_webhooks", name:"Webhooks", kind:"addon",
-      desc:"Push outcomes to HTTPS. One endpoint included from Pro; this SKU is for extras or Trial unlock.",
+      desc:"Push outcomes to HTTPS. Fixed price · 1 endpoint included from Pro (extras as this SKU).",
       defaultOn:false, configKey:"webhooks", requestable:true, priceInr:1999, priceUnit:"mo",
+      usageCap:"Fixed · 1 HTTPS endpoint",
       includedIn:["pro","ultimate","pro_ent","ult_ent"], group:"channels" },
     { id:"addon_api", name:"Public API", kind:"addon",
-      desc:"REST API to create campaigns, pull calls, and push lists",
+      desc:"REST API to create campaigns, pull calls, and push lists. Fixed monthly · fair-use rate limit.",
       defaultOn:false, configKey:"api", requestable:true, priceInr:7999, priceUnit:"mo",
+      usageCap:"Fixed · 120 req/min fair use",
       includedIn:["ultimate","pro_ent","ult_ent"], group:"developer" },
     { id:"addon_mcp", name:"MCP server", kind:"addon",
-      desc:"Model Context Protocol tools for your IDE and agents",
+      desc:"Model Context Protocol tools for your IDE and agents. Fixed monthly.",
       defaultOn:false, configKey:"mcp", requestable:true, priceInr:5999, priceUnit:"mo",
+      usageCap:"Fixed · listed tool pack",
       includedIn:["ultimate","ult_ent"], group:"developer" },
     { id:"addon_crm", name:"CRM sync", kind:"addon",
-      desc:"Two-way sync with Salesforce, HubSpot, Zoho, or custom CRM",
+      desc:"Two-way sync with Salesforce, HubSpot, Zoho, or custom CRM. Fixed · 1 system.",
       defaultOn:false, configKey:"crm", requestable:true, priceInr:9999, priceUnit:"mo",
+      usageCap:"Fixed · 1 CRM system",
       includedIn:["pro_ent","ult_ent"], group:"governance" },
     { id:"addon_compliance", name:"Compliance pack", kind:"addon",
-      desc:"Extra audit exports, consent packs, and regulator-ready reports",
+      desc:"Extra audit exports, consent packs, and regulator-ready reports. Fixed monthly.",
       defaultOn:false, configKey:"compliance", requestable:true, priceInr:14999, priceUnit:"mo",
+      usageCap:"Fixed · standard pack",
       includedIn:["pro_ent","ult_ent"], group:"governance" },
     { id:"addon_tools", name:"Custom tools", kind:"addon",
-      desc:"OpenAPI / function tools the agent can call mid-conversation",
+      desc:"OpenAPI / function tools mid-call. Fixed · up to 8 tools.",
       defaultOn:false, configKey:"tools", requestable:true, priceInr:6999, priceUnit:"mo",
+      usageCap:"Fixed · up to 8 tools",
       includedIn:["ultimate","ult_ent"], group:"control" },
     { id:"addon_knowledge", name:"Knowledge overage", kind:"addon",
-      desc:"Extra knowledge capacity beyond plan soft limits",
+      desc:"Extra knowledge capacity beyond plan soft limits. Fixed pack size.",
       defaultOn:false, configKey:"knowledge", requestable:true, priceInr:4999, priceUnit:"mo",
+      usageCap:"Fixed · +100 MB / 50 files",
       includedIn:[], group:"control" },
     { id:"addon_advanced_models", name:"Runtime studio", kind:"addon",
-      desc:"STT/LLM/TTS controls, presets, cost/latency — includes bring-your-own keys",
+      desc:"STT/LLM/TTS controls and BYOK. Fixed monthly — heavy custom stacks need a quote.",
       defaultOn:false, configKey:"advanced_models", requestable:true, priceInr:14999, priceUnit:"mo",
+      usageCap:"Fixed · studio + BYOK",
       includedIn:["ultimate","ult_ent"], group:"control",
       bundleOf:["addon_byok"] },
     { id:"addon_auto_qa", name:"Auto QA", kind:"addon",
-      desc:"Scenario tests, self-heal suggestions, evals, staging dials, and call observability",
+      desc:"Scenario tests, self-heal, evals, staging, observability. Fixed monthly.",
       defaultOn:false, configKey:"auto_qa", requestable:true, priceInr:9999, priceUnit:"mo",
+      usageCap:"Fixed · standard scenario pack",
       includedIn:["pro_ent","ult_ent"], group:"quality",
       bundleOf:["addon_evals","addon_observability","addon_staging","addon_quality_pack"] },
     /* Absorbed into Runtime studio / Auto QA — kept for Ops flags, not customer requestables */
@@ -4774,16 +4784,7 @@ function viewPre(){
   if(S.pre === "auth") h += preAuth();
   if(S.pre === "plan") h += prePlan();
   if(S.pre === "qualify") h += preQualify();
-  if(S.pre === "calc") h += preCalc();
   h += '</div></div>';
-  return h;
-}
-
-function preCalc(){
-  var h = '<div><h1 style="font-size:25px">Estimate your cost</h1>' +
-    '<p class="sub">Guided or manual. Requesting a quote emails Ops — this preview is not binding.</p></div>';
-  h += '<div class="mt24">' + viewCostCalc({ ops:false }) + '</div>';
-  h += '<button class="pre-btn alt mt16" data-do="calcBackPre">Back to plans</button>';
   return h;
 }
 
@@ -4816,8 +4817,7 @@ function prePlan(){
   h += '</div>';
   h += '<button class="pre-btn mt16" data-do="trial">Start the 14 day trial</button>';
   h += '<button class="pre-btn alt mt8" data-do="free">Continue on the free plan</button>';
-  h += '<button class="pre-btn alt mt8" data-do="openCalcPre">Estimate cost</button>';
-  h += '<p class="pre-fine center" style="margin-top:14px">No card needed either way.</p>';
+  h += '<p class="pre-fine center" style="margin-top:14px">No card needed. High volume or custom needs — talk to the team after you sign in (Settings → Plan).</p>';
   return h;
 }
 
@@ -5759,9 +5759,13 @@ function syncCalcFromDom(){
 
 function viewCostCalc(opts){
   opts = opts || {};
-  var c = ensureCalc();
   var forOps = !!opts.ops;
+  if(!forOps){
+    return '<div class="note">' + I.shield + '<span>The cost calculator is <b>Ops-only</b>. Customers see fixed plan and add-on prices, then contact the team for extensive usage.</span></div>';
+  }
+  var c = ensureCalc();
   var h = '<div class="calc-wrap">';
+  h += '<div class="note mb16">' + I.info + '<span>Internal commercial estimator. Not shown to customers.</span></div>';
   h += '<div class="calc-mode" role="tablist" aria-label="Calculator mode">' +
     '<button type="button" class="btn sm' + (c.mode==="guided"?" on":"") + '" data-do="calcMode" data-v="guided" role="tab" aria-selected="' + (c.mode==="guided") + '">Guided</button>' +
     '<button type="button" class="btn sm' + (c.mode==="manual"?" on":"") + '" data-do="calcMode" data-v="manual" role="tab" aria-selected="' + (c.mode==="manual") + '">Manual</button></div>';
@@ -6769,7 +6773,7 @@ function setAddons(){
   var t = currentTenant();
   var plan = normalizePlan((t && t.plan) || (DB.org && DB.org.plan) || "trial");
   var h = '<div class="note mb16">' + I.shield +
-    '<span>Ten customer-facing add-ons. WhatsApp and Webhooks ship with Pro; quality and runtime SKUs absorb older à-la-carte lines. Ops still sees internal flags.</span></div>';
+    '<span>Add-ons are <b>fixed monthly prices</b> with fixed included usage. Beyond the cap, contact the team for a quote (Settings → Plan). Cost calculator is Ops-only.</span></div>';
   if(!t){
     return h + '<div class="card empty"><h3>No tenant linked</h3><p>Load the demo or sign in again.</p></div>';
   }
@@ -6814,6 +6818,7 @@ function setAddons(){
       else h += ' <span class="pill trunc-pill" style="margin-left:6px">' + esc(st) + '</span>';
       if(!incl && !upsell) h += ' <span class="ops-price" style="font-size:12px;margin-left:6px">' + esc(addonPrice(a)) + '</span>';
       h += '</div><div class="d">' + esc(a.desc);
+      if(a.usageCap) h += ' · <b style="font-weight:600;color:var(--ink)">' + esc(a.usageCap) + '</b>';
       if(incl) h += " · included in " + esc(planLabel(plan));
       else if(upsell) h += " · unlocks automatically when you move to Pro";
       else h += " · billed monthly if approved";
@@ -6927,34 +6932,69 @@ function setBill(){
   var secs = DB.org.secsUsed != null ? DB.org.secsUsed : Math.round(used * 60);
   var planId = normalizePlan(DB.org.plan || "trial");
   var meta = planMeta(planId);
-  var h = '<div class="grid2"><div class="card pad">' +
+  var t = currentTenant();
+  var h = '<div class="note mb16">' + I.shield +
+    '<span>Plans and add-ons are <b>fixed monthly prices</b> with fixed included usage. The cost calculator is Ops-only. For extensive usage, contact the team — they will send a quote.</span></div>';
+
+  h += '<div class="grid2"><div class="card pad">' +
     '<h3 style="font-size:15px">' + esc(meta.label) + '</h3>' +
     '<p class="mut mt4" style="font-size:13px">' +
-    (planId === "trial" ? "Fourteen days, " + num(meta.included) + " minutes, billed per second of talk time."
-      : (inr(meta.fee || (meta.seatFee * meta.defaultSeats)) + "/mo platform · " + num(planMinsCap(planId)) + " min " +
-        (meta.usage === "overage" ? "included · overage ₹" + meta.overageInr : (meta.usage === "all_talk" ? "floor · ₹" + meta.overageInr + "/min" : "committed")))) +
+    (planId === "trial"
+      ? "Fourteen days · " + num(meta.included) + " minutes included. Upgrade to Pro for a fixed monthly fee."
+      : ("Fixed " + inr(meta.fee || ((meta.seatFee || 0) * (meta.defaultSeats || 0))) + "/mo · " +
+         num(planMinsCap(planId)) + " min included" +
+         (meta.usage === "overage" ? " · published overage rate on request" : ""))) +
     '</p>' +
-    '<div class="spread mt16 mb8"><span class="lbl">Talk time</span>' +
+    '<div class="spread mt16 mb8"><span class="lbl">Talk time this period</span>' +
     '<span class="mono">' + num(secs) + 's · ' + num(used) + ' of ' + num(tot) + ' min</span></div>' +
     '<div class="meter" data-live="mins-bar"><i style="width:' + pct(used,tot) + '%"></i></div>' +
-    '<p class="faint mt8" style="font-size:12px">Metering is per second. Minutes are shown for the cap only.</p>' +
-    '<button class="btn pri mt16" data-do="toast" data-v="Sales will get in touch about a paid plan.">Talk about a paid plan</button></div>';
-  h += '<div class="card pad"><h3 style="font-size:15px" class="mb16">What a call costs</h3>' +
-    '<div class="summ" style="border:0;padding:0">' +
-    '<div class="kv"><span class="k">Per minute</span><span class="v">₹4.20</span></div>' +
-    '<div class="kv"><span class="k">Average call</span><span class="v">1 min 50 s</span></div>' +
-    '<div class="kv"><span class="k">Roughly per call</span><span class="v">₹7.70</span></div>' +
-    '<div class="kv"><span class="k">Unanswered</span><span class="v">Not charged</span></div>' +
-    '</div></div></div>';
+    '<p class="faint mt8" style="font-size:12px">Metering is per second. Cap is shown in minutes.</p></div>';
+
+  h += '<div class="card pad"><h3 style="font-size:15px" class="mb12">Published plans</h3>' +
+    '<div class="summ" style="border:0;padding:0">';
+  [["pro","Pro","₹14,999/mo · 5,000 min"],
+   ["ultimate","Ultimate","₹34,999/mo platform · usage billed"],
+   ["pro_ent","Pro Enterprise","Seats + committed minutes · annual"],
+   ["ult_ent","Ultimate Enterprise","Platform + seats + committed · annual"]].forEach(function(row){
+    h += '<div class="kv"><span class="k">' + esc(row[1]) + (planId===row[0]?" · current":"") + '</span><span class="v">' + esc(row[2]) + '</span></div>';
+  });
+  h += '</div></div></div>';
+
+  h += '<div class="card pad mt16"><h3 style="font-size:15px" class="mb8">Add-ons · fixed monthly</h3>' +
+    '<p class="mut mb12" style="font-size:13px">Each SKU has a fixed price and fixed included usage. Need more than the cap — contact the team for a quote.</p>';
+  h += '<div class="summ" style="border:0;padding:0">';
+  OPS.addons.filter(isCustomerAddon).forEach(function(a){
+    var on = t && t.features && t.features[a.id];
+    h += '<div class="kv"><span class="k">' + esc(a.name) +
+      (on ? ' <span class="pill ok">On</span>' : "") +
+      (a.usageCap ? '<div class="faint" style="font-weight:400;margin-top:2px">' + esc(a.usageCap) + '</div>' : "") +
+      '</span><span class="v">' + esc(addonPrice(a)) + '</span></div>';
+  });
+  h += '</div></div>';
+
   if(DB.quoteReqs && DB.quoteReqs.length){
     var qr = DB.quoteReqs[0];
     h += '<div class="note mt16">' + I.info + '<span>';
     if(qr.status === "sent") h += '<b>Quote sent</b> · check email for commercial terms.';
-    else h += '<b>Quote requested</b> · Ops will email your quote. Estimate was ' + inr(qr.mrr) + '/mo.';
+    else h += '<b>Quote requested</b> · the team will email you. Ref ' + esc(qr.id) + '.';
     h += '</span></div>';
   }
-  h += '<div class="mt32"><div class="spread mb16"><h3 style="font-size:16px;margin:0">Cost calculator</h3></div>' +
-    viewCostCalc({ ops:false }) + '</div>';
+
+  h += '<div class="card pad mt16"><h3 style="font-size:15px" class="mb8">Contact for a quote</h3>' +
+    '<p class="mut mb12" style="font-size:13px">Extensive usage, custom commitments, or Enterprise packaging. No self-serve calculator — Ops sizes it with you.</p>' +
+    '<div class="lbl mb8">Work email</div>' +
+    '<input class="fld mb12" id="quoteContact" type="email" autocomplete="email" placeholder="you@company.in" value="' +
+      esc((DB.user && DB.user.email) || "") + '">' +
+    '<div class="lbl mb8">Rough monthly volume</div>' +
+    '<select class="fld mb12" id="quoteVol">' +
+    '<option value="lt1">Under 1,000 calls</option>' +
+    '<option value="1to10" selected>1k–10k</option>' +
+    '<option value="10to50">10k–50k</option>' +
+    '<option value="gt50">50k+ · need sizing</option></select>' +
+    '<div class="lbl mb8">What you need</div>' +
+    '<textarea class="fld mb12" id="quoteNote" rows="3" placeholder="e.g. Pro + Auto QA, ~25k calls/mo, WhatsApp extras"></textarea>' +
+    '<button type="button" class="btn pri" data-do="contactQuote">Request a quote</button>' +
+    '<p class="faint mt12" style="font-size:12px;margin:0">We email commercial terms after Ops review. This is not a self-serve estimate.</p></div>';
   return h;
 }
 
@@ -9886,10 +9926,14 @@ function act(d, v, el){
     }
     return;
   }
-  if(d === "openCalcPre"){ S.pre = "calc"; ensureCalc().mode = "manual"; ensureCalc().step = 0; render(); return; }
+  if(d === "openCalcPre"){ toast("Cost estimates are handled by the team after you sign in.", "ok"); S.pre = "plan"; render(); return; }
   if(d === "calcBackPre"){ S.pre = "plan"; render(); return; }
-  if(d === "calcMode"){ ensureCalc().mode = v; ensureCalc().step = 0; render(); return; }
+  if(d === "calcMode"){
+    if(S.mode !== "admin"){ toast("Cost calculator is Ops-only.", "bad"); return; }
+    ensureCalc().mode = v; ensureCalc().step = 0; render(); return;
+  }
   if(d === "calcAns"){
+    if(S.mode !== "admin"){ toast("Cost calculator is Ops-only.", "bad"); return; }
     var cA = ensureCalc();
     var ansKey = v;
     var ansVal = el && el.getAttribute("data-x");
@@ -9954,7 +9998,37 @@ function act(d, v, el){
     if(!patchCalcEstimate()) render();
     return;
   }
-  if(d === "submitQuote"){ submitQuoteRequest(false); return; }
+  if(d === "submitQuote"){ toast("Customers request quotes from Settings → Plan. Calculator is Ops-only.", "bad"); return; }
+  if(d === "contactQuote"){
+    var contact = ((document.getElementById("quoteContact") && document.getElementById("quoteContact").value) || (DB.user && DB.user.email) || "").trim();
+    if(!contact || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(contact)){
+      toast("Add a valid work email.", "bad");
+      var qe = document.getElementById("quoteContact"); if(qe){ qe.focus(); qe.classList.add("bad"); }
+      return;
+    }
+    var volBand = (document.getElementById("quoteVol") && document.getElementById("quoteVol").value) || "1to10";
+    var note = (document.getElementById("quoteNote") && document.getElementById("quoteNote").value) || "";
+    var volMap = { lt1:800, "1to10":5000, "10to50":25000, gt50:80000 };
+    var q = {
+      id:"q_" + Date.now(),
+      source:"customer",
+      tenantId:(DB.org && DB.org.tenantId) || null,
+      contact:contact,
+      inputs:{ volume:volMap[volBand] || 5000, talkSecs:90, clis:2, series:"1601", planTier:normalizePlan(DB.org.plan||"pro"), vertical:"b2b", addons:[], contact:contact, seats:5, note:note, volumeBand:volBand },
+      estimate:null,
+      status:"pending",
+      at:new Date(),
+      discount:0,
+      note:note || ("Customer contact quote · volume band " + volBand)
+    };
+    if(!OPS.quotes) OPS.quotes = [];
+    OPS.quotes.unshift(q);
+    if(!DB.quoteReqs) DB.quoteReqs = [];
+    DB.quoteReqs.unshift({ id:q.id, status:"pending", at:q.at, mrr:null });
+    toast("Quote requested — the team will email " + contact, "ok");
+    logIt("Quote requested", "contact · " + volBand);
+    render(); return;
+  }
   if(d === "opsSaveQuote"){
     var qSave = submitQuoteRequest(true);
     if(!qSave) return;
