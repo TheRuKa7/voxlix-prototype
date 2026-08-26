@@ -472,8 +472,14 @@ hr.sep{border:0; border-top:1px solid var(--line); margin:20px 0;}
 .nav-i:hover{background:var(--panel2); color:var(--ink);}
 .nav-i.on{background:var(--acc-soft); color:var(--acc-ink); font-weight:600;}
 .nav-i[aria-current="page"]{background:var(--acc-soft); color:var(--acc-ink); font-weight:600;}
-.nav-i .ct{margin-left:auto; font-size:11.5px; font-weight:600; color:var(--faint);}
+.nav-i .ct{margin-left:auto; font-size:11.5px; font-weight:600; color:var(--faint); min-width:1ch; text-align:right; font-variant-numeric:tabular-nums;}
+.nav-i .ct:empty{display:none;}
 .nav-i.on .ct{color:var(--acc-ink);}
+.meter i,[data-live-camp-bar],[data-live="mins-bar"]{transition:width .45s ease;}
+.dash .tile .v,.strip .v,.lcard .r .v{font-variant-numeric:tabular-nums;}
+@media (prefers-reduced-motion: reduce){
+  .meter i,[data-live-camp-bar],[data-live="mins-bar"]{transition:none;}
+}
 .nav-i svg{flex:none;}
 .side-foot{padding:10px; border-top:1px solid var(--line);}
 .mini{
@@ -2631,6 +2637,50 @@ function loadTheme(){
 function lampHtml(on){
   return '<span class="lamp' + (on ? " on" : "") + '" aria-hidden="true"></span>';
 }
+function liveSet(sel, text){
+  var nodes = document.querySelectorAll(sel);
+  for(var i=0;i<nodes.length;i++){
+    if(nodes[i].textContent !== text) nodes[i].textContent = text;
+  }
+}
+function liveWidth(sel, pctVal){
+  var nodes = document.querySelectorAll(sel);
+  var w = Math.max(0, Math.min(100, pctVal|0)) + "%";
+  for(var i=0;i<nodes.length;i++){
+    if(nodes[i].style.width !== w) nodes[i].style.width = w;
+  }
+}
+function campProgressLabel(c){
+  var a = agentById(c.agentId);
+  return (a ? a.name + " · " : "") + num(c.done) + " of " + num(c.total) + " done";
+}
+function patchLiveCampaign(camp){
+  if(!camp || S.screen !== "app" || S.mode === "admin") return;
+  if(S.modal || S.drawer || S.palette) return;
+  var p = pct(camp.done, camp.total);
+  var rem = Math.max(0, camp.total - camp.done);
+  var ans = pct(camp.answered, camp.done);
+  var won = pct(camp.won, camp.done);
+  var id = camp.id;
+  liveSet('[data-live-camp-sub="' + id + '"]', campProgressLabel(camp));
+  liveSet('[data-live-camp-pct="' + id + '"]', p + "%");
+  liveWidth('[data-live-camp-bar="' + id + '"]', p);
+  liveSet('[data-live="camp-done"][data-camp="' + id + '"]', num(camp.done));
+  liveSet('[data-live="camp-queued"][data-camp="' + id + '"]', num(rem));
+  liveSet('[data-live="camp-ans"][data-camp="' + id + '"]', ans + "%");
+  liveSet('[data-live="camp-won"][data-camp="' + id + '"]', won + "%");
+  var liveN = DB.campaigns.filter(function(c){ return c.status === "running"; }).length;
+  liveSet('[data-live="home-running"]', String(liveN));
+  liveSet('[data-live="nav-camps"]', liveN ? String(liveN) : "");
+  var left = Math.max(0, DB.org.minsTotal - DB.org.minsUsed);
+  liveSet('[data-live="mins-left"]', num(left) + " minutes left");
+  liveWidth('[data-live="mins-bar"]', pct(DB.org.minsUsed, DB.org.minsTotal));
+  var tile = document.querySelector('[data-live-tile="running"]');
+  if(tile){
+    if(liveN) tile.classList.add("live");
+    else tile.classList.remove("live");
+  }
+}
 function waveHtml(){
   return '<span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>';
 }
@@ -4261,10 +4311,10 @@ function homeStrip(){
   calls.forEach(function(c){ if(currentStatus(c) === "completed") talk += (c.secs || 0); });
   var mins = DB.org.minsUsed;
   var h = '<div class="dash">' +
-    '<div class="tile' + (live ? " live" : "") + '"><div class="k">Running</div><div class="v">' + live + '</div><div class="s">campaigns live now</div></div>' +
+    '<div class="tile' + (live ? " live" : "") + '" data-live-tile="running"><div class="k">Running</div><div class="v" data-live="home-running">' + live + '</div><div class="s">campaigns live now</div></div>' +
     '<div class="tile"><div class="k">Completed</div><div class="v">' + num(completed) + '</div><div class="s">current status, of ' + num(calls.length) + '</div></div>' +
     '<div class="tile"><div class="k">Need another try</div><div class="v">' + num(retrying) + '</div><div class="s">rescheduled or retrying</div></div>' +
-    '<div class="tile"><div class="k">Talk today</div><div class="v">' + Math.floor(talk/60) + 'm</div><div class="s">' + num(DB.org.minsTotal - mins) + ' min left on plan</div></div>' +
+    '<div class="tile"><div class="k">Talk today</div><div class="v">' + Math.floor(talk/60) + 'm</div><div class="s"><span data-live="mins-left">' + num(DB.org.minsTotal - mins) + ' minutes left</span></div></div>' +
     '</div>';
   if(calls.length){
     h += '<div class="spread mt16"><p class="mut" style="font-size:13px;margin:0">Tiles use latest status only. Open a contact to see retries.</p>' +
@@ -4313,15 +4363,14 @@ function agentRow(a){
 function campRow(c){
   var a = agentById(c.agentId);
   var p = pct(c.done, c.total);
-  return '<button class="lcard" data-do="opencamp" data-v="' + c.id + '">' +
+  return '<button class="lcard" data-do="opencamp" data-v="' + c.id + '" data-live-camp="' + c.id + '">' +
     markSVG(c.id,"m") +
     '<span class="grow min0"><span class="t trunc">' + esc(c.name) + '</span>' +
-    '<span class="s trunc">' + (a ? '<strong>' + esc(a.name) + '</strong> · ' : "") +
-    num(c.done) + ' of ' + num(c.total) + ' done</span>' +
-    '<span class="meter mt8" style="max-width:210px"><i style="width:' + p + '%"></i></span></span>' +
+    '<span class="s trunc" data-live-camp-sub="' + c.id + '">' + esc(campProgressLabel(c)) + '</span>' +
+    '<span class="meter mt8" style="max-width:210px"><i data-live-camp-bar="' + c.id + '" style="width:' + p + '%"></i></span></span>' +
     (c.status === "running" ? '<span class="pill ok trunc-pill">' + lampHtml(true) + 'Running</span>' :
      c.status === "done" ? '<span class="pill trunc-pill">Finished</span>' : '<span class="pill warn trunc-pill">Paused</span>') +
-    '<span class="r"><span class="v">' + p + '%</span><span class="k">complete</span></span>' +
+    '<span class="r"><span class="v" data-live-camp-pct="' + c.id + '">' + p + '%</span><span class="k">complete</span></span>' +
     '</button>';
 }
 
@@ -4857,12 +4906,12 @@ function viewCampaign(c){
       ? '<button class="btn ghost" data-do="dllog" data-v="' + c.id + '">Attempt log</button>' : "") +
     '</div></div></div>';
 
-  h += '<div class="strip mb16">' +
+  h += '<div class="strip mb16" data-live-camp-board="' + c.id + '">' +
     '<div><div class="k">In the list</div><div class="v">' + num(c.total) + '</div></div>' +
-    '<div><div class="k">Called</div><div class="v">' + num(c.done) + '</div></div>' +
-    '<div><div class="k">Still queued</div><div class="v">' + num(remaining) + '</div></div>' +
-    '<div><div class="k">Answered</div><div class="v">' + pct(c.answered, c.done) + '%</div></div>' +
-    '<div><div class="k">Completed</div><div class="v">' + pct(c.won, c.done) + '%</div></div>' +
+    '<div><div class="k">Called</div><div class="v" data-live="camp-done" data-camp="' + c.id + '">' + num(c.done) + '</div></div>' +
+    '<div><div class="k">Still queued</div><div class="v" data-live="camp-queued" data-camp="' + c.id + '">' + num(remaining) + '</div></div>' +
+    '<div><div class="k">Answered</div><div class="v" data-live="camp-ans" data-camp="' + c.id + '">' + pct(c.answered, c.done) + '%</div></div>' +
+    '<div><div class="k">Completed</div><div class="v" data-live="camp-won" data-camp="' + c.id + '">' + pct(c.won, c.done) + '%</div></div>' +
     '<div><div class="k">Talk minutes</div><div class="v">' + Math.floor(talkSecs/60) + '</div></div>' +
     '</div>';
 
@@ -6578,15 +6627,18 @@ function viewShell(){
     var lamp = n[0] === "campaigns" && running;
     h += '<button class="nav-i' + (on ? " on" : "") + '" data-do="go" data-v="' + n[0] + '"' +
       (on ? ' aria-current="page"' : "") + '>' +
-      lampHtml(lamp) + n[2] + '<span>' + esc(n[1]) + '</span>' + (ct ? '<span class="ct">' + num(ct) + '</span>' : "") + '</button>';
+      lampHtml(lamp) + n[2] + '<span>' + esc(n[1]) + '</span>' +
+      (n[0] === "campaigns"
+        ? '<span class="ct" data-live="nav-camps">' + (ct ? num(ct) : "") + '</span>'
+        : (ct ? '<span class="ct">' + num(ct) + '</span>' : "")) + '</button>';
   });
   h += '</nav>';
 
   h += '<div class="side-foot">';
   h += '<div class="mini" style="cursor:default"><span class="grow">' +
-    '<span class="lbl">Trial</span><div class="meter mt4"><i style="width:' +
+    '<span class="lbl">Trial</span><div class="meter mt4"><i data-live="mins-bar" style="width:' +
     pct(DB.org.minsUsed, DB.org.minsTotal) + '%"></i></div>' +
-    '<div class="faint mt4" style="font-size:11px">' + num(DB.org.minsTotal - DB.org.minsUsed) + ' minutes left</div>' +
+    '<div class="faint mt4" style="font-size:11px" data-live="mins-left">' + num(DB.org.minsTotal - DB.org.minsUsed) + ' minutes left</div>' +
     '</span></div>';
   h += '<button class="mini" data-do="palette"><span class="grow" style="text-align:left">Jump</span><kbd class="mono faint">⌘K</kbd></button>';
   h += '<button class="mini" data-do="theme" data-v="' + (S.theme === "light" ? "dark" : "light") + '">' +
@@ -6979,6 +7031,7 @@ function parseHash(){
 }
 
 function loadDemo(){
+  stopAllCampaignTimers();
   seedOps();
   DB.org = { name:"Northline Supply", sector:"b2b", plan:"trial", minsUsed:186, minsTotal:500, tenantId:"tn1" };
   DB.agents = []; DB.campaigns = []; DB.calls = []; DB.numbers = []; DB.blocks = []; DB.team = []; DB.audit = [];
@@ -7052,6 +7105,7 @@ function act(d, v, el){
     render(); return;
   }
   if(d === "dbgNewUser"){
+    stopAllCampaignTimers();
     DB.org = { name:"Your company", sector:null, plan:"trial", minsUsed:0, minsTotal:500, tenantId:"tn1" };
     DB.user = { name:"New user", email:"you@company.in", initials:"NU" };
     DB.agents = []; DB.campaigns = []; DB.calls = []; DB.numbers = []; DB.testNums = [];
@@ -8073,7 +8127,15 @@ function act(d, v, el){
       return;
     }
   }
-  if(d === "pausecamp"){ campById(v).status = "paused"; render(); toast("Paused."); return; }
+  if(d === "pausecamp"){
+    var pc = campById(v);
+    if(pc){
+      pc.status = "paused";
+      clearInterval(CAMP_TIMERS[pc.id]);
+      delete CAMP_TIMERS[pc.id];
+    }
+    render(); toast("Paused."); return;
+  }
   if(d === "runcamp"){ var cc = campById(v); cc.status = "running"; render(); runCampaign(cc); return; }
   if(d === "dltemplate"){
     if(!featOn("excel_templates")){ toast("Excel templates are off for this account.", "bad"); return; }
@@ -8530,18 +8592,48 @@ function simCall(agent, number, campId, isTest){
 }
 
 var CAMP_TIMERS = {};
+function stopAllCampaignTimers(){
+  Object.keys(CAMP_TIMERS).forEach(function(id){
+    clearInterval(CAMP_TIMERS[id]);
+    delete CAMP_TIMERS[id];
+  });
+}
+function advanceCampaignQuiet(camp, agent){
+  /* Progress counters without flooding the call log or forcing a full re-render. */
+  camp.done++;
+  agent.calls++;
+  var connected = Math.random() < 0.58;
+  if(connected){
+    camp.answered++;
+    var outs = agent.disp && agent.disp.length ? agent.disp : ["Completed"];
+    var outcome = outs[Math.floor(Math.random() * outs.length)];
+    if(outs.indexOf(outcome) <= 1) camp.won++;
+    camp.results[outcome] = (camp.results[outcome] || 0) + 1;
+    DB.org.minsUsed = Math.min(DB.org.minsTotal, DB.org.minsUsed + 1);
+  } else {
+    var miss = Math.random() < 0.55 ? "No answer" : (Math.random() < 0.5 ? "Busy" : "Failed");
+    camp.results[miss] = (camp.results[miss] || 0) + 1;
+  }
+  agent.connect = pct(camp.answered, camp.done);
+}
 function runCampaign(camp){
   clearInterval(CAMP_TIMERS[camp.id]);
   CAMP_TIMERS[camp.id] = setInterval(function(){
     if(camp.status !== "running" || camp.done >= camp.total){
       clearInterval(CAMP_TIMERS[camp.id]);
-      if(camp.done >= camp.total){ camp.status = "done"; renderIfVisible(camp.id); }
+      delete CAMP_TIMERS[camp.id];
+      if(camp.done >= camp.total && camp.status === "running"){
+        camp.status = "done";
+        /* Status change only — one calm full paint */
+        if(S.screen === "app" && S.mode !== "admin" && !S.modal && !S.drawer) render();
+      }
       return;
     }
     var agent = agentById(camp.agentId);
-    if(!agent){ camp.status = "paused"; return; }
-    var batch = Math.min(3, camp.total - camp.done);
-    for(var i=0;i<batch;i++){
+    if(!agent){ camp.status = "paused"; clearInterval(CAMP_TIMERS[camp.id]); delete CAMP_TIMERS[camp.id]; return; }
+
+    var needDetail = S.route === "calls" || (S.route === "campaigns" && S.sub === camp.id);
+    if(needDetail && Math.random() < 0.4){
       var c = simCall(agent, fakeNum(), camp.id, false);
       camp.done++;
       if(c.connected){
@@ -8549,19 +8641,18 @@ function runCampaign(camp){
         if(c.status === "completed") camp.won++;
       }
       camp.results[c.outcome] = (camp.results[c.outcome] || 0) + 1;
+      agent.connect = pct(camp.answered, camp.done);
+    } else {
+      advanceCampaignQuiet(camp, agent);
     }
-    agent.connect = pct(camp.answered, camp.done);
-    renderIfVisible(camp.id);
-  }, 1400);
+    patchLiveCampaign(camp);
+  }, 2800);
 }
 
 function renderIfVisible(campId){
-  if(S.screen !== "app") return;
-  if(S.modal || S.drawer) return;
-  if(S.route === "home" || S.route === "calls" ||
-     (S.route === "campaigns" && (!S.sub || S.sub === campId))){
-    render();
-  }
+  /* Legacy hook — live campaigns patch the DOM; do not rebuild the shell. */
+  var camp = campById(campId);
+  if(camp) patchLiveCampaign(camp);
 }
 
 /* ============================================================
