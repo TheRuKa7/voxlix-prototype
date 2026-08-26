@@ -1104,6 +1104,114 @@ hr.sep{border:0; border-top:1px solid var(--line); margin:20px 0;}
 .drw-h .entity-name{font-size:17px;}
 .drw-h .entity-sub{font-size:12px; margin-top:3px;}
 .dash .tile.live{border-color:color-mix(in srgb, var(--live) 38%, var(--line));}
+
+/* ---- Home board: one viewport, no scroll ---- */
+.body.home-fit{
+  padding:16px 20px 20px; max-width:1280px;
+  display:flex; flex-direction:column;
+  min-height:calc(100dvh - 56px);
+  max-height:calc(100dvh - 56px);
+  overflow:hidden; box-sizing:border-box;
+}
+@media (max-width:1060px){
+  .body.home-fit{ max-height:none; min-height:0; overflow:auto; padding-bottom:88px; }
+}
+.home-board{
+  display:grid; grid-template-rows:auto auto minmax(0,1fr); gap:12px; flex:1; min-height:0;
+}
+.home-top{
+  display:flex; align-items:center; gap:12px; flex-wrap:wrap;
+}
+.home-top .ht-title{
+  font-family:var(--display); font-size:18px; font-weight:650; letter-spacing:-.02em; margin:0;
+}
+.home-top .ht-sub{font-size:12.5px; color:var(--mut); margin:0;}
+.home-compose{
+  flex:1; min-width:220px; display:flex; align-items:center; gap:8px;
+  background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:4px 4px 4px 12px;
+}
+.home-compose:focus-within{border-color:var(--acc); box-shadow:0 0 0 3px var(--acc-soft);}
+.home-compose textarea{
+  flex:1; border:0; background:none; resize:none; outline:none;
+  font-size:13.5px; line-height:1.35; min-height:34px; max-height:34px; padding:6px 0;
+  font-family:inherit; color:var(--ink);
+}
+.home-compose .ask-go{
+  width:34px; height:34px; flex:none; border-radius:10px;
+  display:inline-flex; align-items:center; justify-content:center; padding:0;
+}
+.home-next{
+  display:flex; align-items:center; gap:8px; max-width:340px;
+  padding:8px 10px; border-radius:12px; border:1px solid color-mix(in srgb, var(--acc) 28%, var(--line));
+  background:color-mix(in srgb, var(--acc) 6%, var(--panel)); font-size:12.5px; color:var(--ink);
+}
+.home-next b{font-weight:650;}
+.home-metrics{
+  display:grid; grid-template-columns:repeat(6, minmax(0,1fr)); gap:8px;
+}
+@media (max-width:1100px){ .home-metrics{grid-template-columns:repeat(3, minmax(0,1fr));} }
+@media (max-width:640px){ .home-metrics{grid-template-columns:repeat(2, minmax(0,1fr));} }
+.home-metric{
+  position:relative; padding:10px 12px 8px; border-radius:12px;
+  border:1px solid var(--line); background:var(--panel); min-width:0;
+  display:flex; flex-direction:column; gap:2px;
+}
+.home-metric.live{border-color:color-mix(in srgb, var(--live) 40%, var(--line));}
+.home-metric .k{font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--faint); font-weight:700;}
+.home-metric .v{
+  font-family:var(--display); font-size:22px; font-weight:650; letter-spacing:-.03em;
+  font-variant-numeric:tabular-nums; line-height:1.1; margin-top:2px;
+}
+.home-metric .s{font-size:11px; color:var(--mut); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.home-metric .delta{
+  position:absolute; top:10px; right:10px; font-size:10.5px; font-weight:650;
+  font-variant-numeric:tabular-nums;
+}
+.home-metric .delta.up{color:var(--live);}
+.home-metric .delta.dn{color:var(--stop);}
+.home-metric .delta.flat{color:var(--faint);}
+.home-metric.roi-pos .v{color:var(--live);}
+.home-metric.roi-neg .v{color:var(--stop);}
+.spark{
+  width:100%; height:28px; margin-top:6px; display:block;
+}
+.spark path.fill{opacity:.14;}
+.spark polyline{fill:none; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round;}
+.home-split{
+  display:grid; grid-template-columns:1fr 1fr; gap:12px; min-height:0;
+}
+@media (max-width:900px){ .home-split{grid-template-columns:1fr;} }
+.home-panel{
+  border:1px solid var(--line); border-radius:14px; background:var(--panel);
+  display:flex; flex-direction:column; min-height:0; overflow:hidden;
+}
+.home-panel .hp-h{
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  padding:10px 12px; border-bottom:1px solid var(--line); flex:none;
+}
+.home-panel .hp-h .lbl{margin:0;}
+.home-panel .hp-b{
+  overflow:auto; flex:1; min-height:0; padding:4px 6px 8px;
+  -webkit-overflow-scrolling:touch;
+}
+.home-row{
+  display:flex; align-items:center; gap:10px; width:100%;
+  padding:9px 8px; border:0; background:transparent; border-radius:10px;
+  cursor:pointer; text-align:left; color:inherit; font:inherit;
+}
+.home-row:hover{background:var(--panel2, var(--sunk));}
+.home-row .grow{min-width:0; flex:1;}
+.home-row .t{font-weight:600; font-size:13.5px; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.home-row .s{font-size:11.5px; color:var(--mut); display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:1px;}
+.home-row .meta{display:flex; flex-direction:column; align-items:flex-end; gap:2px; flex:none;}
+.home-row .meta .n{font-variant-numeric:tabular-nums; font-size:13px; font-weight:650;}
+.home-row .meta .u{font-size:10px; color:var(--faint); text-transform:uppercase; letter-spacing:.06em;}
+.home-row .meter{width:56px; height:4px; margin-top:4px;}
+.home-empty{padding:24px 12px; text-align:center; color:var(--mut); font-size:13px;}
+.home-foot{
+  display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;
+  font-size:11.5px; color:var(--faint); padding-top:2px;
+}
 .colchip button{
   border:0; background:transparent; padding:0; cursor:pointer; color:var(--faint); display:inline-flex;
 }
@@ -4715,54 +4823,205 @@ function preQualify(){
 }
 
 /* ============================================================
-   HOME — one question, and what is running
+   HOME — one viewport board (returning) / composer (empty)
    ============================================================ */
 function viewHome(){
-  var live = DB.campaigns.filter(function(c){ return c.status === "running"; });
-  var h = "";
-
   if(!DB.agents.length){
-    h += '<div class="ask">';
-    h += '<h1>What should your agent say?</h1>';
-    h += '<p class="d">Describe the call in a sentence. We will ask five short questions and build the rest.</p>';
-    h += askBox();
-    h += '<div class="chips">';
+    var h0 = '<div class="ask">';
+    h0 += '<h1>What should your agent say?</h1>';
+    h0 += '<p class="d">Describe the call in a sentence. We will ask five short questions and build the rest.</p>';
+    h0 += askBox();
+    h0 += '<div class="chips">';
     DOMAINS.forEach(function(d){
-      h += '<button class="chip" data-do="tpl" data-v="' + d.id + '">' + esc(d.label) + '</button>';
+      h0 += '<button class="chip" data-do="tpl" data-v="' + d.id + '">' + esc(d.label) + '</button>';
     });
-    h += '</div></div>';
-    h += '<div class="mt32"><span class="lbl">Or start from one of these</span>' + tplGrid() + '</div>';
+    h0 += '</div></div>';
+    h0 += '<div class="mt32"><span class="lbl">Or start from one of these</span>' + tplGrid() + '</div>';
+    return h0;
+  }
+  return homeBoard();
+}
+
+function homeBoard(){
+  ensureHomeWeekly();
+  var next = nextThing();
+  var h = '<div class="home-board">';
+
+  h += '<div class="home-top">';
+  h += '<div><h1 class="ht-title">Today</h1><p class="ht-sub">All signals in one view · week trend on each metric</p></div>';
+  h += '<div class="home-compose">' +
+    '<textarea id="ask" rows="1" placeholder="Describe a new agent…"></textarea>' +
+    '<button class="ask-go" id="askgo" data-do="ask" disabled aria-label="Build this">' + I.arr + '</button></div>';
+  if(next){
+    h += '<div class="home-next"><span class="grow min0"><b>' + esc(next.t) + '</b></span>' +
+      '<button class="btn sm pri" data-do="' + next.do + '"' + (next.v ? ' data-v="' + esc(next.v) + '"' : "") + '>' + esc(next.cta) + '</button></div>';
+  }
+  h += '</div>';
+
+  h += homeMetricsRow();
+  h += '<div class="home-split">' + homeAgentsPanel() + homeCampaignsPanel() + '</div>';
+  h += '<div class="home-foot"><span>Tiles use latest status · sparklines = last 7 days (prototype)</span>' +
+    '<button class="btn ghost sm" data-do="dltoday">Download today</button></div>';
+  h += '</div>';
+  return h;
+}
+
+function ensureHomeWeekly(){
+  var days = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+  if(DB.homeWeekly && DB.homeWeekly.length === 7 && DB.homeWeekly[0].answer != null) return DB.homeWeekly;
+  var roi = (typeof estimateRoiToday === "function") ? estimateRoiToday() : { answerRate:60, roi:0, connected:0, dialed:0 };
+  var calls = DB.calls || [];
+  var completed = calls.filter(function(c){ return currentStatus(c) === "completed"; }).length;
+  var retrying = calls.filter(function(c){ return c.status === "retrying" || c.status === "rescheduled"; }).length;
+  var talk = 0;
+  calls.forEach(function(c){ if(c.connected) talk += (c.secs || 0); });
+  var talkMin = Math.max(1, Math.floor(talk / 60));
+  var live = DB.campaigns.filter(function(c){ return c.status === "running"; }).length;
+  var mins = DB.org.minsUsed || 0;
+  var seed = (DB.org.name || "x").length + completed + talkMin;
+  function wobble(base, i, amp){
+    var t = Math.sin((seed + i * 1.7) * 1.1) * amp + Math.cos((seed - i) * 0.6) * amp * 0.4;
+    return Math.max(0, Math.round(base * (0.72 + i * 0.04) + t));
+  }
+  DB.homeWeekly = days.map(function(d, i){
+    return {
+      day:d,
+      running: wobble(Math.max(1, live), i, 0.8),
+      completed: wobble(Math.max(8, completed), i, completed * 0.12 || 4),
+      retry: wobble(Math.max(2, retrying), i, 2),
+      talk: wobble(talkMin, i, talkMin * 0.15 || 3),
+      answer: Math.min(95, Math.max(35, wobble(roi.answerRate || 60, i, 6))),
+      mins: wobble(Math.max(20, mins), i, mins * 0.08 || 8),
+      roi: wobble(Math.max(1000, Math.abs(roi.roi || 5000)), i, 800) * ((roi.roi || 1) >= 0 ? 1 : -1)
+    };
+  });
+  /* pin today (last) to live values */
+  var today = DB.homeWeekly[6];
+  today.running = live;
+  today.completed = completed;
+  today.retry = retrying;
+  today.talk = talkMin;
+  today.answer = roi.answerRate || 0;
+  today.mins = mins;
+  today.roi = roi.roi || 0;
+  return DB.homeWeekly;
+}
+
+function seriesOf(key){
+  return ensureHomeWeekly().map(function(d){ return d[key]; });
+}
+
+function sparkline(vals, tone){
+  vals = vals || [];
+  if(vals.length < 2) return "";
+  var w = 120, h = 28, pad = 2;
+  var min = Math.min.apply(null, vals), max = Math.max.apply(null, vals);
+  if(min === max){ min -= 1; max += 1; }
+  var pts = vals.map(function(v, i){
+    var x = pad + (i / (vals.length - 1)) * (w - pad * 2);
+    var y = h - pad - ((v - min) / (max - min)) * (h - pad * 2);
+    return x.toFixed(1) + "," + y.toFixed(1);
+  });
+  var stroke = tone === "live" ? "var(--live)" : (tone === "acc" ? "var(--acc)" : (tone === "warn" ? "var(--amb)" : "var(--tel)"));
+  var area = pts[0] + " " + pts.join(" ") + " " + pts[pts.length-1].split(",")[0] + "," + (h - pad) + " " + pts[0].split(",")[0] + "," + (h - pad);
+  return '<svg class="spark" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" aria-hidden="true">' +
+    '<polygon points="' + area + '" class="fill" style="fill:' + stroke + '"></polygon>' +
+    '<polyline points="' + pts.join(" ") + '" style="stroke:' + stroke + '"></polyline></svg>';
+}
+
+function weekDelta(vals){
+  if(!vals || vals.length < 2) return { t:"—", cls:"flat" };
+  var a = vals[vals.length - 2], b = vals[vals.length - 1];
+  if(a === 0) return { t: b > 0 ? "▲ new" : "—", cls: b > 0 ? "up" : "flat" };
+  var pctD = Math.round(((b - a) / Math.abs(a)) * 100);
+  if(pctD === 0) return { t:"→ 0%", cls:"flat" };
+  return { t:(pctD > 0 ? "▲ +" : "▼ ") + Math.abs(pctD) + "%", cls: pctD > 0 ? "up" : "dn" };
+}
+
+function homeMetricTile(opts){
+  var d = weekDelta(opts.series);
+  return '<div class="home-metric' + (opts.live ? " live" : "") + (opts.extraCls || "") + '">' +
+    '<div class="k">' + esc(opts.k) + '</div>' +
+    '<span class="delta ' + d.cls + '">' + esc(d.t) + '</span>' +
+    '<div class="v"' + (opts.liveAttr || "") + '>' + opts.v + '</div>' +
+    '<div class="s">' + esc(opts.s) + '</div>' +
+    sparkline(opts.series, opts.tone) +
+    '</div>';
+}
+
+function homeMetricsRow(){
+  var calls = DB.calls || [];
+  var live = DB.campaigns.filter(function(c){ return c.status === "running"; }).length;
+  var completed = calls.filter(function(c){ return currentStatus(c) === "completed"; }).length;
+  var talk = 0;
+  calls.forEach(function(c){ if(currentStatus(c) === "completed") talk += (c.secs || 0); });
+  var mins = DB.org.minsUsed || 0;
+  var roi = (typeof estimateRoiToday === "function") ? estimateRoiToday() : { answerRate:0, roi:0, connected:0, dialed:0 };
+  var roiCls = roi.roi >= 0 ? " roi-pos" : " roi-neg";
+  var h = '<div class="home-metrics">';
+  h += homeMetricTile({ k:"Running", v:'<span data-live="home-running">' + live + '</span>', s:"campaigns live", series:seriesOf("running"), tone:"live", live:!!live });
+  h += homeMetricTile({ k:"Completed", v:num(completed), s:"of " + num(calls.length) + " dials", series:seriesOf("completed"), tone:"tel" });
+  h += homeMetricTile({ k:"Answer rate", v:roi.answerRate + "%", s:num(roi.connected) + " connected", series:seriesOf("answer"), tone:"acc" });
+  h += homeMetricTile({ k:"Talk today", v:Math.floor(talk/60) + "m", s:num(DB.org.minsTotal - mins) + " min left", series:seriesOf("talk"), tone:"tel", liveAttr:' data-live-wrap="talk"' });
+  h += homeMetricTile({ k:"Minutes used", v:num(mins), s:pct(mins, DB.org.minsTotal) + "% of cap", series:seriesOf("mins"), tone:"warn" });
+  h += homeMetricTile({ k:"Est. ROI", v:inr(roi.roi), s:"value − talk cost", series:seriesOf("roi"), tone: roi.roi >= 0 ? "live" : "acc", extraCls:roiCls });
+  h += '</div>';
+  return h;
+}
+
+function homeAgentsPanel(){
+  var showAq = featOn("addon_auto_qa");
+  var h = '<section class="home-panel" aria-label="Agents"><div class="hp-h"><span class="lbl">Agents</span>' +
+    '<button class="btn ghost sm" data-do="go" data-v="agents">All</button></div><div class="hp-b">';
+  if(!DB.agents.length){
+    h += '<div class="home-empty">No agents yet</div></div></section>';
     return h;
   }
+  DB.agents.forEach(function(a){
+    var ac = DB.calls.filter(function(c){ return c.agentId === a.id; });
+    var conn = ac.filter(function(c){ return c.connected; }).length;
+    var pctC = ac.length ? Math.round(100 * conn / ac.length) : 0;
+    var last = null;
+    ac.forEach(function(c){ if(!last || c.at > last) last = c.at; });
+    var st = a.status === "live" ? '<span class="pill ok">Live</span>' :
+      (a.status === "draft" ? '<span class="pill">Draft</span>' : '<span class="pill warn">Paused</span>');
+    var aq = showAq ? autoQaOpenCount(a) : 0;
+    h += '<button type="button" class="home-row" data-do="open" data-v="' + a.id + '">' +
+      markSVG(a.id, "s") +
+      '<span class="grow"><span class="t">' + esc(a.name) + '</span>' +
+      '<span class="s">' + esc(a.domainLabel || a.domain || "") + ' · ' + esc(a.series || "") +
+      (last ? ' · ' + esc(ago(last)) : "") +
+      (aq ? ' · ' + aq + ' QA' : "") + '</span></span>' +
+      '<span class="meta">' + st + '<span class="n">' + pctC + '%</span><span class="u">connect</span></span></button>';
+  });
+  h += '</div></section>';
+  return h;
+}
 
-  /* returning: the question stays, just smaller, and the work sits under it */
-  h += '<div class="ask" style="padding:34px 0 12px">';
-  h += '<h1 style="font-size:29px">What should your next agent say?</h1>';
-  h += askBox();
-  h += '</div>';
-
-  h += '<div class="mt32">' + homeStrip() + '</div>';
-
-  if(live.length){
-    h += '<div class="mt32"><div class="spread mb16"><span class="lbl">Running now</span>' +
-         '<button class="btn ghost sm" data-do="go" data-v="campaigns">All campaigns ' + I.fwd + '</button></div>';
-    live.slice(0,3).forEach(function(c){ h += campRow(c); });
-    h += '</div>';
+function homeCampaignsPanel(){
+  var list = (DB.campaigns || []).slice().sort(function(a, b){
+    var rank = { running:0, paused:1, done:2 };
+    return (rank[a.status] || 9) - (rank[b.status] || 9);
+  });
+  var h = '<section class="home-panel" aria-label="Campaigns"><div class="hp-h"><span class="lbl">Campaigns</span>' +
+    '<button class="btn ghost sm" data-do="go" data-v="campaigns">All</button></div><div class="hp-b">';
+  if(!list.length){
+    h += '<div class="home-empty">No campaigns yet · <button class="btn sm" data-do="newcamp">Start one</button></div></div></section>';
+    return h;
   }
-
-  h += '<div class="mt32"><div class="spread mb16"><span class="lbl">Your agents</span>' +
-       '<button class="btn ghost sm" data-do="go" data-v="agents">All agents ' + I.fwd + '</button></div>';
-  DB.agents.slice(0,4).forEach(function(a){ h += agentRow(a); });
-  h += '</div>';
-
-  h += homeAgentOpsTable();
-
-  var next = nextThing();
-  if(next){
-    h += '<div class="note acc mt32">' + I.info + '<span><b class="entity-name" style="font-size:14px;display:inline">' + esc(next.t) + '</b><br>' + esc(next.d) +
-         '</span><button class="btn sm" style="margin-left:auto;flex:none" data-do="' + next.do +
-         '"' + (next.v ? ' data-v="' + esc(next.v) + '"' : "") + '>' + esc(next.cta) + '</button></div>';
-  }
+  list.forEach(function(c){
+    var a = agentById(c.agentId);
+    var p = pct(c.done, c.total);
+    var st = c.status === "running" ? '<span class="pill ok">' + lampHtml(true) + 'Live</span>' :
+      (c.status === "done" ? '<span class="pill">Done</span>' : '<span class="pill warn">Paused</span>');
+    h += '<button type="button" class="home-row" data-do="opencamp" data-v="' + c.id + '" data-live-camp="' + c.id + '">' +
+      markSVG(c.id, "s") +
+      '<span class="grow"><span class="t">' + esc(c.name) + '</span>' +
+      '<span class="s" data-live-camp-sub="' + c.id + '">' + esc(a ? a.name : "Agent") + ' · ' + esc(campProgressLabel(c)) + '</span>' +
+      '<span class="meter mt8" style="max-width:100%"><i data-live-camp-bar="' + c.id + '" style="width:' + p + '%"></i></span></span>' +
+      '<span class="meta">' + st + '<span class="n" data-live-camp-pct="' + c.id + '">' + p + '%</span><span class="u">done</span></span></button>';
+  });
+  h += '</div></section>';
   return h;
 }
 
@@ -4784,71 +5043,8 @@ function tplGrid(){
   return h;
 }
 
-function homeStrip(){
-  var calls = DB.calls;
-  var live = DB.campaigns.filter(function(c){ return c.status === "running"; }).length;
-  var completed = calls.filter(function(c){ return currentStatus(c) === "completed"; }).length;
-  var retrying = calls.filter(function(c){ return c.status === "retrying" || c.status === "rescheduled"; }).length;
-  var talk = 0;
-  calls.forEach(function(c){ if(currentStatus(c) === "completed") talk += (c.secs || 0); });
-  var mins = DB.org.minsUsed;
-  var roi = (typeof estimateRoiToday === "function") ? estimateRoiToday() : null;
-  var h = '<div class="dash">' +
-    '<div class="tile' + (live ? " live" : "") + '" data-live-tile="running"><div class="k">Running</div><div class="v" data-live="home-running">' + live + '</div><div class="s">campaigns live now</div></div>' +
-    '<div class="tile"><div class="k">Completed</div><div class="v">' + num(completed) + '</div><div class="s">current status, of ' + num(calls.length) + '</div></div>' +
-    '<div class="tile"><div class="k">Need another try</div><div class="v">' + num(retrying) + '</div><div class="s">rescheduled or retrying</div></div>' +
-    '<div class="tile"><div class="k">Talk today</div><div class="v">' + Math.floor(talk/60) + 'm</div><div class="s"><span data-live="mins-left">' + num(DB.org.minsTotal - mins) + ' minutes left</span></div></div>' +
-    '</div>';
-  if(roi){
-    var mixHtml = '<div class="mix">';
-    (roi.top || []).slice(0,3).forEach(function(x){
-      mixHtml += '<span title="' + esc(x.k) + '">' + esc(x.k) + ' · ' + x.n + '</span>';
-    });
-    if(!(roi.top || []).length) mixHtml += '<span>—</span>';
-    mixHtml += '</div>';
-    var roiCls = roi.roi >= 0 ? " roi-pos" : " roi-neg";
-    h += '<div class="dash mt12">' +
-      '<div class="tile"><div class="k">Answer rate</div><div class="v">' + roi.answerRate + '%</div><div class="s">' + num(roi.connected) + ' connected of ' + num(roi.dialed) + '</div></div>' +
-      '<div class="tile"><div class="k">Outcomes</div>' + mixHtml + '<div class="s">top dispositions today</div></div>' +
-      '<div class="tile"><div class="k">Minutes</div><div class="v">' + num(mins) + '</div><div class="s">of ' + num(DB.org.minsTotal) + ' cap · ' + pct(mins, DB.org.minsTotal) + '%</div></div>' +
-      '<div class="tile' + roiCls + '"><div class="k">Est. ROI today</div><div class="v">' + inr(roi.roi) + '</div><div class="s">value − talk cost</div></div>' +
-      '</div>';
-    h += '<p class="roi-cap">Prototype estimate: ' + inr(roi.vpc) + ' per connected (' + esc(roi.domain) + ') × ' + num(roi.connected) +
-      ' − (talk seconds × ₹4.20/min). Not finance truth.</p>';
-  }
-  if(calls.length){
-    h += '<div class="spread mt16"><p class="mut" style="font-size:13px;margin:0">Tiles use latest status only. Open a contact to see retries.</p>' +
-      '<button class="btn sm" data-do="dltoday">Download today\'s current status</button></div>';
-  }
-  return h;
-}
-
-function homeAgentOpsTable(){
-  if(!DB.agents.length) return "";
-  var showAq = featOn("addon_auto_qa");
-  var h = '<div class="mt32"><div class="spread mb16"><span class="lbl">Agent ops</span>' +
-    (showAq ? '<span class="faint" style="font-size:12px">Auto QA open counts update after each run</span>' : "") + '</div>';
-  h += '<div class="card"><table class="tbl"><thead><tr><th>Agent</th><th class="num">Calls</th><th class="num">Connect %</th><th>Last run</th>';
-  if(showAq) h += '<th class="num">Auto QA</th>';
-  h += '</tr></thead><tbody>';
-  DB.agents.forEach(function(a){
-    var ac = DB.calls.filter(function(c){ return c.agentId === a.id; });
-    var conn = ac.filter(function(c){ return c.connected; }).length;
-    var pctC = ac.length ? Math.round(100 * conn / ac.length) : 0;
-    var last = null;
-    ac.forEach(function(c){ if(!last || c.at > last) last = c.at; });
-    var openAq = showAq ? autoQaOpenCount(a) : 0;
-    h += '<tr class="click" data-do="open" data-v="' + a.id + '"><td><b>' + esc(a.name) + '</b></td>' +
-      '<td class="num">' + num(ac.length) + '</td><td class="num">' + pctC + '%</td>' +
-      '<td class="mut">' + (last ? esc(ago(last)) : "—") + '</td>';
-    if(showAq){
-      h += '<td class="num">' + (openAq ? '<span class="pill warn">' + openAq + ' open</span>' : '<span class="pill ok">Clear</span>') + '</td>';
-    }
-    h += '</tr>';
-  });
-  h += '</tbody></table></div></div>';
-  return h;
-}
+function homeStrip(){ return homeMetricsRow(); }
+function homeAgentOpsTable(){ return ""; }
 
 /* the one thing worth doing next, worked out from the data */
 function nextThing(){
@@ -8264,7 +8460,8 @@ function viewShell(){
   h += '<div class="main"><div class="top">' + crumbs() + '<span class="grow"></span>' +
     '<button class="btn ghost sm" data-do="palette">Jump</button>' +
     (canEditAgents() ? '<button class="btn pri sm" data-do="newagent">' + I.plus + ' New agent</button>' : '') + '</div>';
-  h += '<div class="body' + (S.route === "calls" || (S.route === "agents" && S.sub) ? " wide" : "") + (S.lastRoute !== S.route ? " enter" : "") + '" id="main" tabindex="-1">';
+  var homeFit = S.route === "home" && !S.sub && DB.agents && DB.agents.length;
+  h += '<div class="body' + (S.route === "calls" || (S.route === "agents" && S.sub) || homeFit ? " wide" : "") + (homeFit ? " home-fit" : "") + (S.lastRoute !== S.route ? " enter" : "") + '" id="main" tabindex="-1">';
   if(S.route === "home")      h += viewHome();
   if(S.route === "agents")    h += viewAgents();
   if(S.route === "campaigns") h += viewCampaigns();
@@ -8431,7 +8628,8 @@ function wire(){
     var sync = function(){
       S.homeDraft = ask.value;
       ask.style.height = "auto";
-      ask.style.height = Math.min(ask.scrollHeight, 170) + "px";
+      var maxH = document.querySelector(".body.home-fit") ? 34 : 170;
+      ask.style.height = Math.min(ask.scrollHeight, maxH) + "px";
       if(go) go.disabled = ask.value.trim().length < 6;
     };
     ask.addEventListener("input", sync);
@@ -8689,7 +8887,7 @@ function loadDemo(){
   stopAllCampaignTimers();
   seedOps();
   DB.org = { name:"Northline Supply", sector:"b2b", plan:"trial", minsUsed:320, minsTotal:500, secsUsed:19200, tenantId:"tn1", residency:"India", storageRegion:"ap-south-1" };
-  DB.agents = []; DB.campaigns = []; DB.calls = []; DB.numbers = []; DB.blocks = []; DB.dnc = []; DB.team = []; DB.audit = [];
+  DB.agents = []; DB.campaigns = []; DB.calls = []; DB.numbers = []; DB.blocks = []; DB.dnc = []; DB.team = []; DB.audit = []; DB.homeWeekly = null;
 
   var c = { job:"Call customers whose invoice payment is overdue and ask when they will pay",
     domain:DOMAINS[0], sure:true, flow:baseFlow(), qi:5, customs:{},
