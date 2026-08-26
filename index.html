@@ -6994,11 +6994,16 @@ function act(d, v, el){
     render(); return;
   }
   if(d === "tenantPage"){
+    var tq = (S.tenantQ || "").toLowerCase();
+    var tst = S.tenantStatus || "all";
+    var tFiltered = OPS.tenants.filter(function(t){
+      if(tst !== "all" && t.status !== tst) return false;
+      if(!tq) return true;
+      return t.name.toLowerCase().indexOf(tq) >= 0 || t.plan.indexOf(tq) >= 0 || (t.sector||"").indexOf(tq) >= 0;
+    });
+    var tPages = Math.max(1, Math.ceil(tFiltered.length / (S.tenantPageSize||25)));
     if(v === "prev") S.tenantPage = Math.max(0, (S.tenantPage||0) - 1);
-    if(v === "next"){
-      var mx = Math.max(1, Math.ceil(OPS.tenants.length / (S.tenantPageSize||25)));
-      S.tenantPage = Math.min(mx - 1, (S.tenantPage||0) + 1);
-    }
+    if(v === "next") S.tenantPage = Math.min(tPages - 1, (S.tenantPage||0) + 1);
     render(); return;
   }
   if(d === "reqStudio"){
