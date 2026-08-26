@@ -873,12 +873,16 @@ hr.sep{border:0; border-top:1px solid var(--line); margin:20px 0;}
 .tbl{width:100%; border-collapse:collapse; font-size:13.5px; table-layout:auto;}
 .tbl th{
   text-align:left; font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:var(--faint);
-  font-weight:600; padding:0 14px 9px; border-bottom:1px solid var(--line); white-space:nowrap;
+  font-weight:600; padding:16px 14px 10px; border-bottom:1px solid var(--line); white-space:nowrap;
+  vertical-align:bottom;
 }
 .tbl td{
   padding:13px 14px; border-bottom:1px solid var(--line); vertical-align:top;
   white-space:normal; overflow-wrap:anywhere; word-break:break-word; max-width:none;
 }
+.tbl tbody tr:last-child td{border-bottom:0;}
+.card > .tbl, .card > table.tbl{display:table; width:100%;}
+.card:has(> .tbl), .card:has(> table.tbl){padding-bottom:4px;}
 .tbl .mono{word-break:break-all;}
 .tbl td.trunc-cell{max-width:280px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
 .tbl td.nowrap{white-space:nowrap; overflow-wrap:normal; word-break:normal;}
@@ -889,6 +893,42 @@ hr.sep{border:0; border-top:1px solid var(--line); margin:20px 0;}
 .tbl th.num{text-align:right;}
 .tbl .title{font-weight:600; line-height:1.35;}
 .tbl .detail{font-size:12px; color:var(--mut); margin-top:3px; line-height:1.45; white-space:normal;}
+
+.camp-hero{
+  text-align:center; padding:22px 16px; margin:4px 0 18px;
+  border-radius:14px; background:var(--panel2); border:1px solid var(--line);
+}
+.camp-hero .n{
+  font-family:var(--display); font-size:clamp(36px, 6vw, 48px); font-weight:700;
+  letter-spacing:-.04em; line-height:1; font-variant-numeric:tabular-nums; color:var(--ink);
+}
+.camp-hero .n.ok{color:var(--ok-t);}
+.camp-hero .l{font-size:14px; color:var(--mut); margin-top:8px; line-height:1.4;}
+.camp-hero .sub{font-size:12.5px; color:var(--faint); margin-top:6px;}
+.camp-steps{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:18px;}
+.camp-steps span{
+  display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 10px;
+  border-radius:999px; font-size:12px; font-weight:600; color:var(--mut);
+  background:var(--panel2); border:1px solid var(--line);
+}
+.camp-steps span.on{color:var(--ink); border-color:var(--line2); background:var(--panel);}
+.camp-steps span.done{color:var(--ok-t);}
+.camp-simple-drop{
+  border:1.5px dashed var(--line2); border-radius:16px; padding:28px 20px; text-align:center;
+  background:var(--panel); margin:12px 0 16px; position:relative;
+}
+.camp-simple-drop .t{font-family:var(--display); font-weight:700; font-size:16px; margin-bottom:6px;}
+.camp-simple-drop input[type=file]{position:absolute; inset:0; opacity:0; cursor:pointer;}
+.camp-adv{margin-top:8px;}
+.camp-adv summary{
+  cursor:pointer; font-size:12.5px; font-weight:600; color:var(--tel); list-style:none;
+  padding:8px 0;
+}
+.camp-adv summary::-webkit-details-marker{display:none;}
+.camp-count-fld{
+  font-family:var(--display); font-size:28px; font-weight:700; letter-spacing:-.03em;
+  text-align:center; height:56px; font-variant-numeric:tabular-nums;
+}
 
 .lcard{
   display:flex; align-items:center; gap:14px; padding:15px 17px; border-radius:14px;
@@ -4833,46 +4873,43 @@ function viewCampaigns(){
   liveAgents.forEach(function(a){ if(a.id === S.dailyAg) pick = a; });
   if(!pick) pick = liveAgents[0];
   var h = '<div class="ph spread"><div><h2>Campaigns</h2>' +
-    '<p class="d">Get the template, drop today\'s sheet, run the gate. Reports show current status. Open a contact for retries and reschedules.</p></div>' +
-    (canRunCampaigns() ? '<button class="btn pri" data-do="newcamp">' + I.plus + ' New campaign</button>' : '') + '</div>';
+    '<p class="d">Put today’s contacts in. We’ll tell you how many calls will go out. Download results when it finishes.</p></div>' +
+    (canRunCampaigns() ? '<button class="btn pri" data-do="newcamp">' + I.plus + ' Start calling</button>' : '') + '</div>';
 
-  if(liveAgents.length && featOn("excel_templates") && canRunCampaigns()){
-    h += '<div class="daily">';
-    h += '<div class="card pad"><div class="lbl mb8">Today\'s list</div>';
-    h += '<h3 style="font-size:18px;margin-bottom:8px">Two steps. Upload, then download.</h3>';
-    h += '<p class="mut mb12" style="font-size:13px">Columns already match this agent. Change them anytime on the agent\'s list tab, then download the template again.</p>';
+  if(liveAgents.length && canRunCampaigns()){
+    h += '<div class="card pad mb16">';
+    h += '<div class="lbl mb8">Start today’s calls</div>';
+    h += '<h3 style="font-size:20px;margin-bottom:6px;letter-spacing:-.02em">Who should call, and how many?</h3>';
+    h += '<p class="mut mb16" style="font-size:13.5px">Pick the agent, drop your list (or enter a count). We clean the list before anything dials.</p>';
     h += '<div class="lbl mb8">Agent</div><select class="fld mb12" id="dailyag" data-do="dailyag">';
     liveAgents.forEach(function(a){
       h += '<option value="' + a.id + '"' + (pick && pick.id === a.id ? " selected" : "") + '>' + esc(a.name) + '</option>';
     });
     h += '</select>';
-    h += sheetPreview(pick);
-    h += '<div class="drop file">';
-    h += '<div class="t">Drop Excel or CSV here</div>';
-    h += '<div class="faint" style="font-size:12.5px;margin-bottom:12px">Or click to choose a file that matches the template</div>';
-    h += '<input type="file" accept=".csv,.xlsx,.xls" data-do="upsheet" data-v="' + (pick ? pick.id : "") + '">';
-    h += '<div class="row gap8" style="justify-content:center;position:relative;z-index:1">';
-    h += '<button class="btn sm" data-do="dltemplate" data-v="' + (pick ? pick.id : "") + '">Get template</button>';
-    h += '<button class="btn sm pri" data-do="newcamp" data-v="' + (pick ? pick.id : "") + '">Upload and run gate</button>';
-    h += '</div></div></div>';
-    h += '<div class="card pad"><div class="lbl mb8">After the list finishes</div>';
-    h += '<p style="font-size:13.5px;line-height:1.6;margin-bottom:12px">Download one current-status file for the whole campaign, or the same file with the filters you set. Need retries in a spreadsheet? Use the attempt log.</p>';
-    h += '<div class="note">' + I.info + '<span>Dashboard numbers never mix old tries into the latest status. History stays on the contact.</span></div>';
-    if(pick){
-      ensureIO(pick);
-      h += '<p class="faint mt16" style="font-size:12.5px">Output columns on the results file: ' +
-        esc(pick.outs.map(function(o){ return o.key; }).join(" · ")) + '</p>';
+    if(featOn("excel_templates")){
+      h += '<div class="camp-simple-drop">';
+      h += '<div class="t">Drop today’s Excel or CSV</div>';
+      h += '<div class="faint" style="font-size:13px;margin-bottom:14px">Or click to choose a file</div>';
+      h += '<input type="file" accept=".csv,.xlsx,.xls" data-do="upsheet" data-v="' + (pick ? pick.id : "") + '">';
+      h += '<div class="row gap8" style="justify-content:center;position:relative;z-index:1;pointer-events:none">';
+      h += '<button class="btn sm" data-do="dltemplate" data-v="' + (pick ? pick.id : "") + '" style="pointer-events:auto">Download blank template</button>';
+      h += '<button class="btn sm pri" data-do="newcamp" data-v="' + (pick ? pick.id : "") + '" style="pointer-events:auto">Continue without file</button>';
+      h += '</div></div>';
+    } else {
+      h += '<button class="btn pri full mb8" data-do="newcamp" data-v="' + (pick ? pick.id : "") + '">Enter contact count and start</button>';
     }
-    h += '</div></div>';
+    h += '<p class="faint" style="font-size:12.5px;margin:0">You’ll see exactly how many numbers will be called before anything starts.</p>';
+    h += '</div>';
   }
 
   if(!DB.campaigns.length){
-    return h + '<div class="card empty"><h3>Nothing running</h3>' +
-      '<p>Pick an agent, bring a list of contacts and we will clean it before anything dials.</p>' +
+    return h + '<div class="card empty"><h3>No campaigns yet</h3>' +
+      '<p>Start with a live agent and today’s contact list.</p>' +
       (DB.agents.length
-        ? '<button class="btn pri" data-do="newcamp">' + I.plus + ' Start one</button>'
+        ? '<button class="btn pri" data-do="newcamp">' + I.plus + ' Start calling</button>'
         : '<button class="btn pri" data-do="newagent">Build an agent first</button>') + '</div>';
   }
+  h += '<div class="lbl mb12">Recent</div>';
   DB.campaigns.forEach(function(c){ h += campRow(c); });
   return h;
 }
@@ -4900,31 +4937,28 @@ function viewCampaign(c){
       ? '<button class="btn" data-do="pausecamp" data-v="' + c.id + '">Pause</button>'
       : c.status === "paused"
         ? '<button class="btn pri" data-do="runcamp" data-v="' + c.id + '">Resume</button>' : "") +
-    '<button class="btn pri" data-do="dlcamp" data-v="' + c.id + '">Full current report</button>' +
-    '<button class="btn" data-do="dlcampfilt" data-v="' + c.id + '">This view</button>' +
+    '<button class="btn pri" data-do="dlcamp" data-v="' + c.id + '">Download results</button>' +
+    '<button class="btn" data-do="dlcampfilt" data-v="' + c.id + '">This filter only</button>' +
     ( (!currentTenant() || tenantHas(currentTenant(),"attempt_log"))
       ? '<button class="btn ghost" data-do="dllog" data-v="' + c.id + '">Attempt log</button>' : "") +
     '</div></div></div>';
 
   h += '<div class="strip mb16" data-live-camp-board="' + c.id + '">' +
-    '<div><div class="k">In the list</div><div class="v">' + num(c.total) + '</div></div>' +
-    '<div><div class="k">Called</div><div class="v" data-live="camp-done" data-camp="' + c.id + '">' + num(c.done) + '</div></div>' +
-    '<div><div class="k">Still queued</div><div class="v" data-live="camp-queued" data-camp="' + c.id + '">' + num(remaining) + '</div></div>' +
+    '<div><div class="k">Will dial</div><div class="v">' + num(c.total) + '</div></div>' +
+    '<div><div class="k">Called so far</div><div class="v" data-live="camp-done" data-camp="' + c.id + '">' + num(c.done) + '</div></div>' +
+    '<div><div class="k">Left</div><div class="v" data-live="camp-queued" data-camp="' + c.id + '">' + num(remaining) + '</div></div>' +
     '<div><div class="k">Answered</div><div class="v" data-live="camp-ans" data-camp="' + c.id + '">' + pct(c.answered, c.done) + '%</div></div>' +
-    '<div><div class="k">Completed</div><div class="v" data-live="camp-won" data-camp="' + c.id + '">' + pct(c.won, c.done) + '%</div></div>' +
-    '<div><div class="k">Talk minutes</div><div class="v">' + Math.floor(talkSecs/60) + '</div></div>' +
+    '<div><div class="k">Won</div><div class="v" data-live="camp-won" data-camp="' + c.id + '">' + pct(c.won, c.done) + '%</div></div>' +
+    '<div><div class="k">Talk min</div><div class="v">' + Math.floor(talkSecs/60) + '</div></div>' +
     '</div>';
 
   if(a){
     ensureIO(a);
-    h += '<p class="faint mb16" style="font-size:12.5px">Results file includes outcome, outputs (' +
-      esc(a.outs.map(function(o){ return o.key; }).join(", ")) +
-      '), echoed inputs, and current status only.</p>';
   }
 
   h += '<div class="grid2">';
-  h += '<div><span class="lbl">The gate, before this ran</span>' + gateReceipt(c.gate) + '</div>';
-  h += '<div><span class="lbl">Outcomes on completed calls</span><div class="card mt8">';
+  h += '<div><span class="lbl">Removed before dialling</span>' + gateReceipt(c.gate) + '</div>';
+  h += '<div><span class="lbl">Outcomes so far</span><div class="card mt8">';
   var keys = Object.keys(c.results);
   if(!keys.length){ h += '<div class="pad mut">Nothing has finished yet.</div>'; }
   keys.forEach(function(k){
@@ -5518,13 +5552,18 @@ function viewModal(){
 
   if(m.k === "camp"){
     h += '<div class="pad-lg">';
-    var stepLabels = ["Pick the agent","Map your list","Boarding pass","Review and launch"];
-    h += '<div class="spread mb16"><h3 style="font-size:18px">New campaign</h3>' +
-      '<span class="pill">' + esc(stepLabels[m.step] || "Setup") + ' · ' + (m.step+1) + '/4</span></div>';
+    var stepLabels = ["Who calls","Your list","Ready"];
+    var stepUi = m.step === 0 ? 0 : (m.step === 1 ? 1 : 2);
+    h += '<div class="spread mb8"><h3 style="font-size:20px;letter-spacing:-.02em">Start calling</h3>' +
+      '<button class="btn ghost sm" data-do="closemod">' + I.x + '</button></div>';
+    h += '<div class="camp-steps">';
+    stepLabels.forEach(function(lab,i){
+      h += '<span class="' + (i===stepUi?"on":"") + (i<stepUi?" done":"") + '">' + (i+1) + ' · ' + esc(lab) + '</span>';
+    });
+    h += '</div>';
 
     if(m.step === 0){
-      h += '<div class="camp-why"><b>Why this step:</b> only live, tested agents can dial. Drafts stay blocked so a half-finished script never reaches a real customer.</div>';
-      h += '<p class="mut mb16" style="font-size:13px">Which agent should make these calls?</p>';
+      h += '<p class="mut mb16" style="font-size:14px">Which agent should make these calls?</p>';
       var usable = DB.agents.filter(function(a){ return a.status !== "archived"; });
       if(!usable.length){
         h += '<div class="note warn">' + I.info + '<span>You need an agent first.</span></div>';
@@ -5534,26 +5573,30 @@ function viewModal(){
         h += '<button class="opt' + (m.agentId === a.id ? " on" : "") + '" data-do="mcamp" data-v="agent:' + a.id + '">' +
           '<span>' + markSVG(a.id,"s") + '</span>' +
           '<span class="grow"><span class="t">' + esc(a.name) + '</span>' +
-          '<span class="d">' + esc(a.series) + ' series · ' + esc(a.window) +
-          (ok ? "" : ' · <b style="color:var(--warn)">still a draft, publish it first</b>') + '</span></span></button>';
+          '<span class="d">' + (ok ? "Ready to dial" : "Still a draft — publish first") + '</span></span></button>';
       });
       h += '<div class="row gap8 mt16" style="justify-content:flex-end">' +
         '<button class="btn" data-do="closemod">Cancel</button>' +
-        '<button class="btn pri" data-do="mcamp" data-v="next"' + (m.agentId ? "" : " disabled") + '>Continue</button></div>';
+        '<button class="btn pri" data-do="mcamp" data-v="next"' + (m.agentId ? "" : " disabled") + '>Next</button></div>';
     }
 
     if(m.step === 1){
       var ag = agentById(m.agentId); ensureIO(ag);
       var cols = (m.csvCols || (ag ? sheetHeaders(ag).join(",") : "phone")).split(",");
-      h += '<div class="camp-why"><b>Why this step:</b> the gate can only clean a list once we know which columns feed the spoken inputs. Phone is always required. Prefer the saved template so mapping is already done.</div>';
-      h += '<div class="spread mb12"><p class="mut" style="font-size:13px;margin:0">Paste headings or use the agent template.</p>' +
-        '<button class="btn sm" data-do="dltemplate" data-v="' + (ag ? ag.id : "") + '">Get template</button></div>';
-      h += '<div class="note mb16">' + I.info + '<span>This agent expects <b>' + (ag ? sheetHeaders(ag).length : 1) +
-        ' columns</b> including phone. Outputs like disposition are written back after the call on the results file.</span></div>';
-      if(ag) h += sheetPreview(ag);
-      h += '<div class="lbl mb8">CSV headings</div>';
-      h += '<input class="fld mb16" id="mccols" value="' + esc(cols.join(",")) + '">';
-      h += '<div class="lbl mb8">Map inputs</div>';
+      h += '<p class="mut mb12" style="font-size:14px">How many contacts are on today’s list?</p>';
+      h += '<div class="camp-hero" style="margin-top:0">';
+      h += '<input class="fld camp-count-fld" id="mccount" inputmode="numeric" value="' + (m.count || 2500) + '" aria-label="Number of contacts">';
+      h += '<div class="l">contacts on this list</div>';
+      h += '<div class="sub">We’ll remove bad / blocked numbers before dialling</div></div>';
+      h += '<div class="lbl mb8">Name (optional)</div>' +
+        '<input class="fld mb12" id="mcname" placeholder="e.g. 26 Aug overdue" value="' + esc(m.name || (ag ? ag.domainLabel + " · today" : "")) + '">';
+      if(featOn("excel_templates") && ag){
+        h += '<div class="row gap8 wrap mb8">' +
+          '<button class="btn sm" data-do="dltemplate" data-v="' + ag.id + '">Download blank template</button>' +
+          '<span class="faint" style="font-size:12.5px">Columns already match this agent</span></div>';
+      }
+      h += '<details class="camp-adv"><summary>Need to match columns? (optional)</summary>';
+      h += '<input class="fld mb12 mt8" id="mccols" value="' + esc(cols.join(",")) + '" placeholder="CSV headings">';
       h += '<div class="map-row"><span class="mono">phone</span><span class="pill ok">required</span></div>';
       (ag ? ag.ins : []).forEach(function(v){
         h += '<div class="map-row"><span class="tok">{{' + esc(v.key) + '}}</span>' +
@@ -5564,40 +5607,42 @@ function viewModal(){
         });
         h += '</select></div>';
       });
-      h += '<div class="lbl mb8 mt16">Name this campaign</div>' +
-        '<input class="fld mb16" id="mcname" value="' + esc(m.name || (ag ? ag.domainLabel + " list" : "")) + '">';
-      h += '<div class="lbl mb8">How many contacts</div>' +
-        '<input class="fld" id="mccount" inputmode="numeric" value="' + (m.count || 2500) + '">';
+      h += '</details>';
       h += '<div class="row gap8 mt16" style="justify-content:flex-end">' +
         '<button class="btn" data-do="mcamp" data-v="back">Back</button>' +
-        '<button class="btn pri" data-do="mcamp" data-v="gate">Run the gate</button></div>';
+        '<button class="btn pri" data-do="mcamp" data-v="gate">Check list</button></div>';
     }
 
     if(m.step === 2){
       var checks = m.board || [];
-      h += '<div class="camp-why"><b>Why this step:</b> this is the last check before any number is passed to the dialler. If something fails, launch stays blocked.</div>';
-      h += '<p class="mut mb16" style="font-size:13px">Boarding pass. Nine checks land in sequence. Refusal is the last lamp.</p>';
+      h += '<p class="mut mb12" style="font-size:14px">Cleaning your list…</p>';
       h += '<div class="board">';
-      checks.forEach(function(ck,i){
+      checks.forEach(function(ck){
         h += '<div class="ck' + (ck.on ? " on" : "") + (ck.refuse ? " refuse" : "") + '">' +
           lampHtml(ck.on) + '<span>' + esc(ck.t) + '</span></div>';
       });
       h += '</div>';
       h += '<div class="row gap8 mt16" style="justify-content:flex-end">' +
         '<button class="btn" data-do="mcamp" data-v="back">Back</button>' +
-        '<button class="btn pri" data-do="mcamp" data-v="receipt"' + (m.boardDone ? "" : " disabled") + '>See the receipt</button></div>';
+        '<button class="btn pri" data-do="mcamp" data-v="receipt"' + (m.boardDone ? "" : " disabled") + '>See how many will dial</button></div>';
     }
 
     if(m.step === 3){
       var g = m.gate, kept = g.total - g.dnd - g.dupe - g.bad - g.blocked;
-      h += '<div class="camp-why"><b>Why this step:</b> you see exactly what was removed and what will dial before calling starts. Series and hours cannot be overridden here.</div>';
-      h += '<p class="mut mb16" style="font-size:13px">The gate ran before anything was dialled. Removed numbers stay off the list.</p>';
-      h += gateReceipt(g);
-      h += '<div class="note acc mt16">' + I.shield + '<span><b>' + num(kept) + ' numbers will be called.</b><br>' +
-        'From ' + esc(m.series) + ', between ' + esc(m.window) + '. There is no way to override this.</span></div>';
-      h += '<div class="row gap8 mt16" style="justify-content:flex-end">' +
+      var removed = g.total - kept;
+      h += '<div class="camp-hero">';
+      h += '<div class="n ok">' + num(kept) + '</div>';
+      h += '<div class="l">calls will be placed</div>';
+      h += '<div class="sub">' + num(removed) + ' removed · ' + esc(m.window || "9am–9pm") + '</div></div>';
+      h += '<div class="card pad mb12" style="box-shadow:none">';
+      h += '<div class="spread mb8"><span class="mut">On your list</span><b class="tabular">' + num(g.total) + '</b></div>';
+      h += '<div class="spread mb8"><span class="mut">Do not call / invalid / duplicates</span><b class="tabular">' + num(removed) + '</b></div>';
+      h += '<div class="spread"><span class="mut">Will dial</span><b class="tabular" style="color:var(--ok-t)">' + num(kept) + '</b></div>';
+      h += '</div>';
+      h += '<details class="camp-adv mb12"><summary>Full clean-up receipt</summary>' + gateReceipt(g) + '</details>';
+      h += '<div class="row gap8 mt8" style="justify-content:flex-end">' +
         '<button class="btn" data-do="mcamp" data-v="back">Back</button>' +
-        '<button class="btn pri" data-do="mcamp" data-v="launch">Start calling</button></div>';
+        '<button class="btn pri" data-do="mcamp" data-v="launch">Start ' + num(kept) + ' calls</button></div>';
     }
     h += '</div>';
   }
@@ -8090,15 +8135,14 @@ function act(d, v, el){
       mc.series = ag3.series; mc.window = ag3.window;
       mc.boardDone = false;
       mc.board = [
-        { t:"Agent is live, not a draft" },
-        { t:"Agent has been tested on a confirmed number" },
-        { t:"Caller ID series is " + ag3.series },
-        { t:"Calling window is " + ag3.window },
-        { t:"Inputs mapped to CSV columns" },
-        { t: ag3.cls === "promo" ? "Do Not Disturb registry will be scrubbed" : "Service call: DND scrub not required" },
-        { t:"Invalid Indian mobiles will be removed" },
-        { t:"Duplicates and your own DNC list will be removed" },
-        { t:"Refusal: nothing dials until this pass completes", refuse:true }
+        { t:"Agent is ready to dial" },
+        { t:"Test call already done" },
+        { t:"Calling hours checked" },
+        { t:"Invalid mobiles removed" },
+        { t:"Duplicates removed" },
+        { t: ag3.cls === "promo" ? "Do-not-call list scrubbed" : "Service list — DND scrub not required" },
+        { t:"Your own block list applied" },
+        { t:"Nothing dials until this finishes", refuse:true }
       ];
       mc.step = 2; render();
       var bi = 0;
@@ -8122,7 +8166,7 @@ function act(d, v, el){
       DB.campaigns.unshift(camp);
       logIt("Campaign started", camp.name + ", " + num(kept) + " numbers after the gate");
       S.modal = null; S.route = "campaigns"; S.sub = camp.id; render();
-      toast("Calling has started. " + num(kept) + " numbers cleared the gate.", "ok");
+      toast("Calling started — " + num(kept) + " calls will go out.", "ok");
       runCampaign(camp);
       return;
     }
