@@ -1901,65 +1901,68 @@ var OPS = {
   ],
   addons:[
     { id:"addon_whatsapp", name:"WhatsApp", kind:"addon",
-      desc:"Send follow-ups and confirmations on WhatsApp after a call (1 number included on paid plans)",
+      desc:"Follow-ups after a call. One number included from Pro; this SKU is for an extra number or Trial unlock.",
       defaultOn:false, configKey:"whatsapp", requestable:true, priceInr:2999, priceUnit:"mo",
-      includedIn:["pro","ultimate","pro_ent","ult_ent"] },
+      includedIn:["pro","ultimate","pro_ent","ult_ent"], group:"channels" },
+    { id:"addon_webhooks", name:"Webhooks", kind:"addon",
+      desc:"Push outcomes to HTTPS. One endpoint included from Pro; this SKU is for extras or Trial unlock.",
+      defaultOn:false, configKey:"webhooks", requestable:true, priceInr:1999, priceUnit:"mo",
+      includedIn:["pro","ultimate","pro_ent","ult_ent"], group:"channels" },
     { id:"addon_api", name:"Public API", kind:"addon",
       desc:"REST API to create campaigns, pull calls, and push lists",
       defaultOn:false, configKey:"api", requestable:true, priceInr:7999, priceUnit:"mo",
-      includedIn:["ultimate","pro_ent","ult_ent"] },
+      includedIn:["ultimate","pro_ent","ult_ent"], group:"developer" },
     { id:"addon_mcp", name:"MCP server", kind:"addon",
-      desc:"Model Context Protocol tools for the tenant's own agents and IDE",
+      desc:"Model Context Protocol tools for your IDE and agents",
       defaultOn:false, configKey:"mcp", requestable:true, priceInr:5999, priceUnit:"mo",
-      includedIn:["ultimate","ult_ent"] },
-    { id:"addon_webhooks", name:"Webhooks", kind:"addon",
-      desc:"Push outcomes, outputs, and events to any HTTPS endpoint (1 endpoint included on paid plans)",
-      defaultOn:false, configKey:"webhooks", requestable:true, priceInr:1999, priceUnit:"mo",
-      includedIn:["pro","ultimate","pro_ent","ult_ent"] },
+      includedIn:["ultimate","ult_ent"], group:"developer" },
     { id:"addon_crm", name:"CRM sync", kind:"addon",
       desc:"Two-way sync with Salesforce, HubSpot, Zoho, or custom CRM",
       defaultOn:false, configKey:"crm", requestable:true, priceInr:9999, priceUnit:"mo",
-      includedIn:["pro_ent","ult_ent"] },
+      includedIn:["pro_ent","ult_ent"], group:"governance" },
     { id:"addon_compliance", name:"Compliance pack", kind:"addon",
       desc:"Extra audit exports, consent packs, and regulator-ready reports",
       defaultOn:false, configKey:"compliance", requestable:true, priceInr:14999, priceUnit:"mo",
-      includedIn:["pro_ent","ult_ent"] },
+      includedIn:["pro_ent","ult_ent"], group:"governance" },
     { id:"addon_tools", name:"Custom tools", kind:"addon",
       desc:"OpenAPI / function tools the agent can call mid-conversation",
       defaultOn:false, configKey:"tools", requestable:true, priceInr:6999, priceUnit:"mo",
-      includedIn:["ultimate","ult_ent"] },
+      includedIn:["ultimate","ult_ent"], group:"control" },
     { id:"addon_knowledge", name:"Knowledge overage", kind:"addon",
       desc:"Extra knowledge capacity beyond plan soft limits",
       defaultOn:false, configKey:"knowledge", requestable:true, priceInr:4999, priceUnit:"mo",
-      includedIn:[] },
-    { id:"addon_byok", name:"Bring your own keys", kind:"addon",
-      desc:"Use your own LLM, STT, TTS, or telephony credentials",
-      defaultOn:false, configKey:"byok", requestable:true, priceInr:19999, priceUnit:"mo",
-      includedIn:["ultimate","ult_ent"] },
-    { id:"addon_evals", name:"Evals & test suites", kind:"addon",
-      desc:"Regression packs and quality gates before publish (also in Quality pack)",
-      defaultOn:false, configKey:"evals", requestable:true, priceInr:6999, priceUnit:"mo",
-      includedIn:["ultimate","pro_ent","ult_ent"] },
-    { id:"addon_observability", name:"Observability", kind:"addon",
-      desc:"Call traces, webhook replay, and provider latency (also in Quality pack)",
-      defaultOn:false, configKey:"observability", requestable:true, priceInr:7999, priceUnit:"mo",
-      includedIn:["ultimate","pro_ent","ult_ent"] },
-    { id:"addon_staging", name:"Staging environment", kind:"addon",
-      desc:"Non-production dials that never touch live lists (also in Quality pack)",
-      defaultOn:false, configKey:"staging", requestable:true, priceInr:4999, priceUnit:"mo",
-      includedIn:["ultimate","pro_ent","ult_ent"] },
-    { id:"addon_quality_pack", name:"Quality pack", kind:"addon",
-      desc:"Bundle: evals, observability, and staging",
-      defaultOn:false, configKey:"quality_pack", requestable:true, priceInr:12999, priceUnit:"mo",
-      includedIn:["ultimate","pro_ent","ult_ent"], bundleOf:["addon_evals","addon_observability","addon_staging"] },
+      includedIn:[], group:"control" },
     { id:"addon_advanced_models", name:"Runtime studio", kind:"addon",
-      desc:"Customer access to STT/LLM/TTS stack, presets, and cost/latency controls (Ops always has this)",
-      defaultOn:false, configKey:"advanced_models", requestable:true, priceInr:9999, priceUnit:"mo",
-      includedIn:["ultimate","ult_ent"] },
+      desc:"STT/LLM/TTS controls, presets, cost/latency — includes bring-your-own keys",
+      defaultOn:false, configKey:"advanced_models", requestable:true, priceInr:14999, priceUnit:"mo",
+      includedIn:["ultimate","ult_ent"], group:"control",
+      bundleOf:["addon_byok"] },
     { id:"addon_auto_qa", name:"Auto QA", kind:"addon",
-      desc:"Automated tests, AI issue detection, block-level suggested fixes with version history",
-      defaultOn:false, configKey:"auto_qa", requestable:true, priceInr:7999, priceUnit:"mo",
-      includedIn:["pro_ent","ult_ent"] }
+      desc:"Scenario tests, self-heal suggestions, evals, staging dials, and call observability",
+      defaultOn:false, configKey:"auto_qa", requestable:true, priceInr:9999, priceUnit:"mo",
+      includedIn:["pro_ent","ult_ent"], group:"quality",
+      bundleOf:["addon_evals","addon_observability","addon_staging","addon_quality_pack"] },
+    /* Absorbed into Runtime studio / Auto QA — kept for Ops flags, not customer requestables */
+    { id:"addon_byok", name:"Bring your own keys", kind:"addon",
+      desc:"Absorbed into Runtime studio",
+      defaultOn:false, configKey:"byok", requestable:false, hidden:true, priceInr:0, priceUnit:"mo",
+      includedIn:["ultimate","ult_ent"], absorbedBy:"addon_advanced_models" },
+    { id:"addon_evals", name:"Evals & test suites", kind:"addon",
+      desc:"Absorbed into Auto QA",
+      defaultOn:false, configKey:"evals", requestable:false, hidden:true, priceInr:0, priceUnit:"mo",
+      includedIn:["ultimate","pro_ent","ult_ent"], absorbedBy:"addon_auto_qa" },
+    { id:"addon_observability", name:"Observability", kind:"addon",
+      desc:"Absorbed into Auto QA",
+      defaultOn:false, configKey:"observability", requestable:false, hidden:true, priceInr:0, priceUnit:"mo",
+      includedIn:["ultimate","pro_ent","ult_ent"], absorbedBy:"addon_auto_qa" },
+    { id:"addon_staging", name:"Staging environment", kind:"addon",
+      desc:"Absorbed into Auto QA",
+      defaultOn:false, configKey:"staging", requestable:false, hidden:true, priceInr:0, priceUnit:"mo",
+      includedIn:["ultimate","pro_ent","ult_ent"], absorbedBy:"addon_auto_qa" },
+    { id:"addon_quality_pack", name:"Quality pack", kind:"addon",
+      desc:"Absorbed into Auto QA",
+      defaultOn:false, configKey:"quality_pack", requestable:false, hidden:true, priceInr:0, priceUnit:"mo",
+      includedIn:["ultimate","pro_ent","ult_ent"], absorbedBy:"addon_auto_qa" }
   ],
   tenants:[],
   flags:[],
@@ -1990,8 +1993,34 @@ function inr(n){
   return "₹" + n.toLocaleString("en-IN");
 }
 function addonPrice(ad){
-  if(!ad || ad.priceInr == null) return "Custom";
+  if(!ad || ad.hidden || ad.priceInr == null || ad.priceInr === 0) return ad && ad.absorbedBy ? "In " + ((catalogById(ad.absorbedBy)||{}).name || "bundle") : "Custom";
   return inr(ad.priceInr) + "/" + (ad.priceUnit || "mo");
+}
+function isCustomerAddon(ad){
+  return !!(ad && ad.requestable !== false && !ad.hidden && !ad.absorbedBy);
+}
+function enableAddonWithBundle(t, addonId){
+  if(!t || !addonId) return;
+  ensureTenantFeatures(t);
+  t.features[addonId] = true;
+  t.addonState[addonId] = "enabled";
+  var ad = catalogById(addonId);
+  if(ad && ad.configKey && !t.addonCfg[ad.configKey]) t.addonCfg[ad.configKey] = {};
+  (ad && ad.bundleOf || []).forEach(function(cid){
+    t.features[cid] = true;
+    t.addonState[cid] = "enabled";
+    var child = catalogById(cid);
+    if(child && child.configKey && !t.addonCfg[child.configKey]) t.addonCfg[child.configKey] = {};
+  });
+}
+function addonPlanUpsell(ad, planTier){
+  /* On Trial: SKUs that unlock with Pro+ should upsell the plan, not look like a pending add-on. */
+  if(!ad || !isCustomerAddon(ad)) return false;
+  var p = normalizePlan(planTier);
+  if(p !== "trial") return false;
+  if(addonIncludedIn(ad, p)) return false;
+  var inc = ad.includedIn || [];
+  return inc.indexOf("pro") >= 0 || inc.indexOf("ultimate") >= 0 || inc.indexOf("pro_ent") >= 0;
 }
 function pendingAddonTotal(tenantId){
   var sum = 0, n = 0;
@@ -1999,7 +2028,7 @@ function pendingAddonTotal(tenantId){
     if(r.status !== "pending") return;
     if(tenantId && r.tenantId !== tenantId) return;
     var ad = catalogById(r.addonId);
-    if(ad && ad.priceInr){ sum += ad.priceInr; n++; }
+    if(ad && isCustomerAddon(ad) && ad.priceInr){ sum += ad.priceInr; n++; }
   });
   return { sum:sum, n:n };
 }
@@ -2255,7 +2284,7 @@ function canUseRuntimeStudio(){
 }
 function enabledAddons(t){
   ensureTenantFeatures(t);
-  return OPS.addons.filter(function(a){ return !!t.features[a.id]; });
+  return OPS.addons.filter(function(a){ return !!t.features[a.id] && isCustomerAddon(a); });
 }
 function pendingRequests(){
   return (OPS.requests || []).filter(function(r){ return r.status === "pending"; });
@@ -2469,14 +2498,8 @@ function seedOps(){
       at:new Date(Date.now()-1000*60*70), open:true }
   ];
   OPS.requests = [
-    { id:"rq1", tenantId:"tn1", addonId:"addon_whatsapp", status:"pending",
-      note:"Want SMS+WA follow-up on promise-to-pay", by:"ops@northline.in",
-      at:new Date(Date.now()-1000*60*90) },
-    { id:"rq2", tenantId:"tn1", addonId:"addon_webhooks", status:"pending",
-      note:"Push outcomes to Zoho", by:"ops@northline.in",
-      at:new Date(Date.now()-1000*60*40) },
-    { id:"rq3", tenantId:"tn5", addonId:"addon_webhooks", status:"pending",
-      note:"Need attempt events for our ERP", by:"dev@paas.in",
+    { id:"rq3", tenantId:"tn5", addonId:"addon_crm", status:"pending",
+      note:"Need Salesforce sync for delivery confirms", by:"dev@paas.in",
       at:new Date(Date.now()-1000*60*200) },
     { id:"rq4", tenantId:"tn4", addonId:"addon_api", status:"approved",
       note:"KYC batch create", by:"eng@plant.health",
@@ -5561,10 +5584,10 @@ function quoteEngine(input){
   });
   /* Auto-credit included SKUs as ₹0 line visibility when not toggled */
   (OPS.addons || []).forEach(function(ad){
+    if(!isCustomerAddon(ad)) return;
     if(!addonIncludedIn(ad, planTier)) return;
     if(addons.indexOf(ad.id) >= 0) return;
     if(includedRows.some(function(r){ return r.id === ad.id; })) return;
-    if(ad.id === "addon_evals" || ad.id === "addon_observability" || ad.id === "addon_staging") return;
     includedRows.push({ id:ad.id, name:ad.name, amount:0 });
   });
 
@@ -5794,8 +5817,7 @@ function viewCostCalc(opts){
   h += '</div>';
   h += '<div class="lbl mb8 mt16">Add-ons</div><div class="calc-addons">';
   (OPS.addons || []).forEach(function(ad){
-    if(!ad.requestable) return;
-    if(ad.id === "addon_evals" || ad.id === "addon_observability" || ad.id === "addon_staging") return;
+    if(!isCustomerAddon(ad)) return;
     var incl = addonIncludedIn(ad, c.planTier);
     var on = c.addons.indexOf(ad.id) >= 0;
     if(incl){
@@ -6745,14 +6767,17 @@ function setBlocks(){
 
 function setAddons(){
   var t = currentTenant();
+  var plan = normalizePlan((t && t.plan) || (DB.org && DB.org.plan) || "trial");
   var h = '<div class="note mb16">' + I.shield +
-    '<span>Request an add-on here. Ops approves it, then you configure and use it. Enabled SKUs unlock product surfaces below.</span></div>';
+    '<span>Ten customer-facing add-ons. WhatsApp and Webhooks ship with Pro; quality and runtime SKUs absorb older à-la-carte lines. Ops still sees internal flags.</span></div>';
   if(!t){
     return h + '<div class="card empty"><h3>No tenant linked</h3><p>Load the demo or sign in again.</p></div>';
   }
   ensureTenantFeatures(t);
   var onList = enabledAddons(t);
-  var offList = OPS.addons.filter(function(a){ return !t.features[a.id]; });
+  var offList = OPS.addons.filter(function(a){
+    return isCustomerAddon(a) && !t.features[a.id];
+  });
 
   if(onList.length){
     h += '<div class="lbl mb8">Enabled for you</div>';
@@ -6760,6 +6785,10 @@ function setAddons(){
       var cfg = (t.addonCfg && t.addonCfg[a.configKey]) || {};
       h += '<div class="plat-card mb12"><div class="spread"><div class="t">' + esc(a.name) + '</div>' +
         '<span class="pill ok">On</span></div><div class="d">' + esc(a.desc) + '</div>';
+      if(a.bundleOf && a.bundleOf.length){
+        h += '<div class="faint mt8" style="font-size:12px">Includes: ' +
+          a.bundleOf.map(function(id){ var c = catalogById(id); return c ? c.name : id; }).join(", ") + '</div>';
+      }
       h += '<div class="summ mt12" style="border:0;padding:0">';
       Object.keys(cfg).forEach(function(k){
         h += '<div class="kv"><span class="k">' + esc(k) + '</span><span class="v mono trunc">' + esc(String(cfg[k])) + '</span></div>';
@@ -6770,21 +6799,29 @@ function setAddons(){
     h += customerAddonSurfaces(t);
   } else {
     h += '<div class="card empty mb16"><h3>No add-ons yet</h3>' +
-      '<p>Request WhatsApp, API, webhooks, CRM, tools, or compliance below. Ops reviews each ask.</p></div>';
+      '<p>Request API, CRM, Auto QA, or Runtime studio below — or upgrade to Pro for WhatsApp and Webhooks.</p></div>';
   }
 
   if(offList.length){
-    h += '<div class="lbl mb8 mt16">Request access</div><div class="card pad">';
+    h += '<div class="lbl mb8 mt16">Available</div><div class="card pad">';
     offList.forEach(function(a){
       var st = addonStatus(t, a.id);
-      var incl = addonIncludedIn(a, t.plan || DB.org.plan);
-      h += '<div class="toggle-row"><div class="grow min0"><div class="t">' + esc(a.name) +
-        (incl ? ' <span class="pill ok trunc-pill" style="margin-left:6px">In plan</span>'
-          : ' <span class="pill trunc-pill" style="margin-left:6px">' + esc(st) + '</span>') +
-        (incl ? "" : ' <span class="ops-price" style="font-size:12px;margin-left:6px">' + esc(addonPrice(a)) + '</span>') + '</div>' +
-        '<div class="d">' + esc(a.desc) + (incl ? " · included in " + esc(planLabel(t.plan || DB.org.plan)) : " · billed monthly if approved") + '</div></div>';
+      var incl = addonIncludedIn(a, plan);
+      var upsell = addonPlanUpsell(a, plan);
+      h += '<div class="toggle-row"><div class="grow min0"><div class="t">' + esc(a.name);
+      if(incl) h += ' <span class="pill ok trunc-pill" style="margin-left:6px">In plan</span>';
+      else if(upsell) h += ' <span class="pill trunc-pill" style="margin-left:6px">From Pro</span>';
+      else h += ' <span class="pill trunc-pill" style="margin-left:6px">' + esc(st) + '</span>';
+      if(!incl && !upsell) h += ' <span class="ops-price" style="font-size:12px;margin-left:6px">' + esc(addonPrice(a)) + '</span>';
+      h += '</div><div class="d">' + esc(a.desc);
+      if(incl) h += " · included in " + esc(planLabel(plan));
+      else if(upsell) h += " · unlocks automatically when you move to Pro";
+      else h += " · billed monthly if approved";
+      h += '</div></div>';
       if(incl){
-        h += '<span class="pill ok">Included</span>';
+        h += '<button class="btn sm" data-do="enableIncludedAddon" data-v="' + a.id + '">Turn on</button>';
+      } else if(upsell){
+        h += '<button class="btn sm" data-do="stab" data-v="bill">See plans</button>';
       } else if(st === "pending"){
         h += '<span class="pill warn">Requested</span>';
       } else if(st === "rejected"){
@@ -8719,8 +8756,8 @@ function viewOpsFeatures(){
   });
   h += '</div></div>';
 
-  h += '<div><span class="lbl">Commercial catalog</span><div class="card pad mt8">';
-  OPS.addons.forEach(function(a){
+  h += '<div><span class="lbl">Commercial catalog (customer)</span><div class="card pad mt8">';
+  OPS.addons.filter(isCustomerAddon).forEach(function(a){
     var nOn = OPS.tenants.filter(function(t){ ensureTenantFeatures(t); return t.features[a.id]; }).length;
     h += '<div class="toggle-row"><div class="grow min0"><div class="t">' + esc(a.name) +
       ' <span class="pill trunc-pill" style="margin-left:6px">' + nOn + ' tenants</span>' +
@@ -8729,7 +8766,15 @@ function viewOpsFeatures(){
       '<button class="sw' + (a.defaultOn ? " on" : "") + '" data-do="featdef" data-v="' + a.id + '"></button></div>';
   });
   h += '</div>';
-  h += '<div class="note mt16">' + I.info + '<span>Default off for add-ons keeps trials lean. Enable on the customer when they ask. Turning a default off does not strip it from tenants who already have it.</span></div>';
+  h += '<div class="lbl mb8 mt16">Absorbed (internal flags)</div><div class="card pad">';
+  OPS.addons.filter(function(a){ return !isCustomerAddon(a); }).forEach(function(a){
+    var parent = a.absorbedBy ? catalogById(a.absorbedBy) : null;
+    h += '<div class="toggle-row"><div class="grow min0"><div class="t faint">' + esc(a.name) +
+      '</div><div class="d">Internal · folded into ' + esc(parent ? parent.name : "—") +
+      ' · <span class="mono">' + esc(a.id) + '</span></div></div></div>';
+  });
+  h += '</div>';
+  h += '<div class="note mt16">' + I.info + '<span>Ten customer SKUs. Approving Auto QA or Runtime studio enables absorbed children automatically.</span></div>';
   h += '</div></div>';
   return h;
 }
@@ -9607,16 +9652,11 @@ function act(d, v, el){
     if(!rq){ toast("Request not found.", "bad"); return; }
     rq.status = "approved";
     var tq = tenantById(rq.tenantId);
-    if(tq){
-      ensureTenantFeatures(tq);
-      tq.features[rq.addonId] = true;
-      tq.addonState[rq.addonId] = "enabled";
-      var adq = catalogById(rq.addonId);
-      if(adq && !tq.addonCfg[adq.configKey]) tq.addonCfg[adq.configKey] = {};
-    }
+    if(tq) enableAddonWithBundle(tq, rq.addonId);
     var adOk = catalogById(rq.addonId);
     var msg = "Approved " + (adOk?adOk.name:"add-on") + " · " + addonPrice(adOk);
     if(rq.addonId === "addon_auto_qa") msg += " · Auto QA still needs Talk → Publish after apply";
+    if(rq.addonId === "addon_advanced_models") msg += " · BYOK included";
     render(); toast(msg, "ok"); return;
   }
   if(d === "rejectReq"){
@@ -9706,6 +9746,11 @@ function act(d, v, el){
   if(d === "reqAddon"){
     var ten = currentTenant();
     if(!ten){ toast("No tenant linked.", "bad"); return; }
+    var adReq = catalogById(v);
+    if(!isCustomerAddon(adReq)){ toast("That add-on is not requestable.", "bad"); return; }
+    if(addonPlanUpsell(adReq, ten.plan || DB.org.plan)){
+      S.tab.set = "bill"; S.route = "settings"; render(); toast("Included from Pro — see Plan.", "ok"); return;
+    }
     ensureTenantFeatures(ten);
     if(ten.features[v]){ toast("Already enabled."); return; }
     var exist = (OPS.requests||[]).filter(function(r){ return r.tenantId===ten.id && r.addonId===v && r.status==="pending"; })[0];
@@ -9716,6 +9761,14 @@ function act(d, v, el){
     });
     ten.addonState[v] = "pending";
     render(); toast("Request sent to Ops."); return;
+  }
+  if(d === "enableIncludedAddon"){
+    var te = currentTenant();
+    var ade = catalogById(v);
+    if(!te || !ade){ toast("Could not enable.", "bad"); return; }
+    if(!addonIncludedIn(ade, te.plan || DB.org.plan)){ toast("Not included on this plan.", "bad"); return; }
+    enableAddonWithBundle(te, v);
+    render(); toast(ade.name + " turned on (in plan).", "ok"); return;
   }
   if(d === "mintKey"){
     if(!orgHasAddon("addon_api")){ toast("API add-on is off.", "bad"); return; }
