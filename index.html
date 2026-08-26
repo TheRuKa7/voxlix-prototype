@@ -1241,6 +1241,38 @@ html[data-mode="admin"] .dbg-fab .lamp{background:var(--tel);}
   .dbg-fab{bottom:72px;}
   .dbg-panel{bottom:116px;}
 }
+
+/* Ops dashboard + inbox clarity */
+.ops-dash-grid{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-bottom:16px;}
+@media (max-width:1100px){.ops-dash-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media (max-width:640px){.ops-dash-grid{grid-template-columns:1fr;}}
+.ops-kpi{padding:14px 16px; border:1px solid var(--line); border-radius:14px; background:var(--panel);}
+.ops-kpi .k{font-size:10px; letter-spacing:.12em; text-transform:uppercase; color:var(--faint); font-weight:700;}
+.ops-kpi .v{font-size:26px; font-weight:700; font-family:var(--display); letter-spacing:-.03em; margin-top:4px; font-variant-numeric:tabular-nums;}
+.ops-kpi .s{font-size:12px; color:var(--mut); margin-top:4px; line-height:1.4;}
+.ops-kpi.north .v{color:var(--tel);}
+.ops-charts{display:grid; grid-template-columns:1.2fr 1fr; gap:14px; margin-bottom:16px;}
+@media (max-width:900px){.ops-charts{grid-template-columns:1fr;}}
+.ops-bar-chart{display:flex; align-items:flex-end; gap:8px; height:140px;}
+.ops-bar-chart .b{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:6px; min-width:0;}
+.ops-bar-chart .b i{display:block; width:100%; border-radius:8px 8px 3px 3px; background:var(--tel); opacity:.88; min-height:6px;}
+.ops-bar-chart .b span{font-size:10px; color:var(--faint);}
+.ops-src{font-size:10px; font-weight:700; letter-spacing:.08em; text-transform:uppercase;}
+.ops-src.auto{color:var(--tel);}
+.ops-src.cust{color:var(--warn);}
+.ops-src.sys{color:var(--mut);}
+.ops-fix{font-size:12.5px; color:var(--mut); line-height:1.45; margin-top:4px;}
+.ops-fix b{color:var(--ink); font-weight:600;}
+.ops-price{font-variant-numeric:tabular-nums; font-weight:600;}
+.ops-bundle{border:1px dashed color-mix(in srgb, var(--tel) 35%, var(--line)); border-radius:14px; padding:14px 16px; background:color-mix(in srgb, var(--tel) 6%, var(--panel)); margin-bottom:16px;}
+.hier-row{display:grid; grid-template-columns:140px 1fr; gap:12px; align-items:start; padding:12px 0; border-bottom:1px solid var(--line);}
+.hier-row:last-child{border-bottom:0;}
+.hier-row .lvl{font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--faint); padding-top:8px;}
+.scope-pills{display:flex; flex-wrap:wrap; gap:6px;}
+.scope-pills .chip{cursor:pointer;}
+.ops-legend{display:flex; flex-wrap:wrap; gap:10px 16px; font-size:12.5px; color:var(--mut); margin:0 0 14px;}
+.ops-legend i{font-style:normal; font-weight:700; margin-right:4px;}
+
 .ops-badge{
   display:inline-flex; align-items:center; gap:6px; height:22px; padding:0 9px;
   border-radius:999px; font-size:10.5px; font-weight:700; letter-spacing:.08em;
@@ -1504,6 +1536,9 @@ var S = {
   testOtp:null,          /* { num, label, sent } Settings OTP */
   opsFilt:{ type:"all", sev:"all", tenant:"all", group:"type" },
   tenantStatus:"all",    /* customers list filter */
+  tenantPlan:"all",
+  tenantAgents:"all",   /* all | 1 | 2-5 | 6+ */
+  tenantSort:"status",  /* status | name | agents | mins | signed | plan */
   opsMore:false,         /* mobile more menu */
   reqFilt:"pending",    /* requests status filter */
   editStack:null,       /* stt|model|tts picker on Assistant */
@@ -1595,43 +1630,43 @@ var OPS = {
   addons:[
     { id:"addon_whatsapp", name:"WhatsApp", kind:"addon",
       desc:"Send follow-ups and confirmations on WhatsApp after a call",
-      defaultOn:false, configKey:"whatsapp", requestable:true },
+      defaultOn:false, configKey:"whatsapp", requestable:true, priceInr:4999, priceUnit:"mo" },
     { id:"addon_api", name:"Public API", kind:"addon",
       desc:"REST API to create campaigns, pull calls, and push lists",
-      defaultOn:false, configKey:"api", requestable:true },
+      defaultOn:false, configKey:"api", requestable:true, priceInr:9999, priceUnit:"mo" },
     { id:"addon_mcp", name:"MCP server", kind:"addon",
       desc:"Model Context Protocol tools for the tenant's own agents and IDE",
-      defaultOn:false, configKey:"mcp", requestable:true },
+      defaultOn:false, configKey:"mcp", requestable:true, priceInr:7999, priceUnit:"mo" },
     { id:"addon_webhooks", name:"Webhooks", kind:"addon",
       desc:"Push outcomes, outputs, and events to any HTTPS endpoint",
-      defaultOn:false, configKey:"webhooks", requestable:true },
+      defaultOn:false, configKey:"webhooks", requestable:true, priceInr:2999, priceUnit:"mo" },
     { id:"addon_crm", name:"CRM sync", kind:"addon",
       desc:"Two-way sync with Salesforce, HubSpot, Zoho, or custom CRM",
-      defaultOn:false, configKey:"crm", requestable:true },
+      defaultOn:false, configKey:"crm", requestable:true, priceInr:14999, priceUnit:"mo" },
     { id:"addon_compliance", name:"Compliance pack", kind:"addon",
       desc:"Extra audit exports, consent packs, and regulator-ready reports",
-      defaultOn:false, configKey:"compliance", requestable:true },
+      defaultOn:false, configKey:"compliance", requestable:true, priceInr:19999, priceUnit:"mo" },
     { id:"addon_tools", name:"Custom tools", kind:"addon",
       desc:"OpenAPI / function tools the agent can call mid-conversation",
-      defaultOn:false, configKey:"tools", requestable:true },
+      defaultOn:false, configKey:"tools", requestable:true, priceInr:8999, priceUnit:"mo" },
     { id:"addon_knowledge", name:"Knowledge base", kind:"addon",
       desc:"Attach files and FAQs the agent may retrieve on the call",
-      defaultOn:false, configKey:"knowledge", requestable:true },
+      defaultOn:false, configKey:"knowledge", requestable:true, priceInr:5999, priceUnit:"mo" },
     { id:"addon_byok", name:"Bring your own keys", kind:"addon",
       desc:"Use your own LLM, STT, TTS, or telephony credentials",
-      defaultOn:false, configKey:"byok", requestable:true },
+      defaultOn:false, configKey:"byok", requestable:true, priceInr:24999, priceUnit:"mo" },
     { id:"addon_evals", name:"Evals & test suites", kind:"addon",
       desc:"Regression packs and quality gates before publish",
-      defaultOn:false, configKey:"evals", requestable:true },
+      defaultOn:false, configKey:"evals", requestable:true, priceInr:6999, priceUnit:"mo" },
     { id:"addon_observability", name:"Observability", kind:"addon",
       desc:"Call traces, webhook replay, and provider latency",
-      defaultOn:false, configKey:"observability", requestable:true },
+      defaultOn:false, configKey:"observability", requestable:true, priceInr:7999, priceUnit:"mo" },
     { id:"addon_staging", name:"Staging environment", kind:"addon",
       desc:"Non-production dials that never touch live lists",
-      defaultOn:false, configKey:"staging", requestable:true },
+      defaultOn:false, configKey:"staging", requestable:true, priceInr:4999, priceUnit:"mo" },
     { id:"addon_advanced_models", name:"Runtime studio", kind:"addon",
       desc:"Customer access to STT/LLM/TTS stack, presets, and cost/latency controls (Ops always has this)",
-      defaultOn:false, configKey:"advanced_models", requestable:true }
+      defaultOn:false, configKey:"advanced_models", requestable:true, priceInr:12999, priceUnit:"mo" }
   ],
   tenants:[],
   flags:[],
@@ -1655,6 +1690,74 @@ function catalogById(id){
   for(var i=0;i<all.length;i++){ if(all[i].id === id) return all[i]; }
   return null;
 }
+
+function inr(n){
+  n = Math.round(n || 0);
+  return "₹" + n.toLocaleString("en-IN");
+}
+function addonPrice(ad){
+  if(!ad || ad.priceInr == null) return "Custom";
+  return inr(ad.priceInr) + "/" + (ad.priceUnit || "mo");
+}
+function pendingAddonTotal(tenantId){
+  var sum = 0, n = 0;
+  (OPS.requests || []).forEach(function(r){
+    if(r.status !== "pending") return;
+    if(tenantId && r.tenantId !== tenantId) return;
+    var ad = catalogById(r.addonId);
+    if(ad && ad.priceInr){ sum += ad.priceInr; n++; }
+  });
+  return { sum:sum, n:n };
+}
+function flagSourceLabel(src){
+  if(src === "customer") return "Customer reported";
+  if(src === "ops") return "Ops raised";
+  return "Auto-detected";
+}
+function enrichFlag(f){
+  if(!f.source){
+    if(/facts|empty|config|ask/.test((f.title||"").toLowerCase())) f.source = "ops";
+    else if(/want|asked|report/.test((f.detail||"").toLowerCase())) f.source = "customer";
+    else f.source = "auto";
+  }
+  if(!f.detect){
+    var map = {
+      capacity:"Metering crossed a soft threshold on live usage.",
+      quality:"Call quality signals (answer rate, STT confidence) breached a rule.",
+      delivery:"Integration health check failed or lagged.",
+      config:"Config lint found a missing required block.",
+      product:"Entitlement gap vs what this tenant's plan / usage needs.",
+      platform:"Platform test pack or health probe."
+    };
+    f.detect = map[f.kind] || "System health rule.";
+  }
+  if(!f.fix){
+    var fmap = {
+      capacity:"Raise minute cap or ask them to pause campaigns.",
+      quality:"Open tenant → check CLI / window / STT; view-as and spot-check calls.",
+      delivery:"Open Add-ons config; replay webhook; check endpoint.",
+      config:"Open agent Script / facts and fill the gap, then re-test.",
+      product:"Enable the feature or explain why it stays off.",
+      platform:"Run testing pack; fix provider; ack when clear."
+    };
+    f.fix = fmap[f.kind] || "Open the customer and resolve, then Ack.";
+  }
+  return f;
+}
+function resolvedRuntime(t, agent){
+  var plat = defaultRuntime();
+  var co = (t && t.runtime) ? t.runtime : plat;
+  var mode = (agent && agent.settingsMode) || (t && t.settingsMode) || "company";
+  if(mode === "platform") return { mode:mode, model:plat.model, stt:plat.stt, tts:plat.tts, voice:plat.voice, temperature:plat.temperature };
+  if(agent && (mode === "agent" || agent.override)){
+    return { mode:"agent", model:agent.model||co.model, stt:agent.stt||co.stt, tts:agent.tts||co.tts, voice:agent.voice||co.voice, temperature:agent.temperature!=null?agent.temperature:co.temperature };
+  }
+  return { mode:"company", model:co.model, stt:co.stt, tts:co.tts, voice:co.voice, temperature:co.temperature };
+}
+function settingsModeLabel(m){
+  return ({ platform:"Platform default", company:"Company override", agent:"Agent custom" })[m] || m;
+}
+
 function defaultFeatureMap(){
   var m = {};
   catalogAll().forEach(function(f){ m[f.id] = !!f.defaultOn; });
@@ -1718,6 +1821,8 @@ function ensureTenantFeatures(t){
     }
   });
   if(!t.runtime) t.runtime = defaultRuntime();
+  if(!t.settingsMode) t.settingsMode = "company";
+  if(!t.signedAt) t.signedAt = t.lastActive || new Date();
   if(!t.agentProfiles) t.agentProfiles = [];
   if(!t.credentials) t.credentials = [];
   if(!t.webhookLog) t.webhookLog = [];
@@ -1788,6 +1893,7 @@ function seedOps(){
   }
   OPS.tenants = [
     { id:"tn1", name:"Northline Supply", plan:"trial", sector:"b2b", status:"healthy",
+      signedAt:new Date(Date.now()-1000*60*60*24*48), settingsMode:"company",
       users:4, agents:2, minsUsed:320, minsCap:500, callsToday:120, answerRate:62,
       features:feats({ addon_webhooks:false, addon_whatsapp:false, addon_api:false, addon_mcp:false, addon_crm:false, addon_compliance:false }),
       addonCfg:{},
@@ -1800,6 +1906,7 @@ function seedOps(){
       custom:["Collections Hindi-first", "Promise date as output"],
       issues:1, lastActive:new Date(Date.now()-1000*60*12) },
     { id:"tn2", name:"Moglix Marketplace", plan:"growth", sector:"ecommerce", status:"watch",
+      signedAt:new Date(Date.now()-1000*60*60*24*210), settingsMode:"company",
       users:18, agents:6, minsUsed:4120, minsCap:8000, callsToday:890, answerRate:58,
       features:feats({
         addon_webhooks:true, addon_whatsapp:true, addon_api:true, addon_mcp:false,
@@ -1831,6 +1938,7 @@ function seedOps(){
       custom:["Post-PO acceptance pack", "SAP webhook"],
       issues:2, lastActive:new Date(Date.now()-1000*60*4) },
     { id:"tn3", name:"Reliance Retail Ops", plan:"enterprise", sector:"retail", status:"healthy",
+      signedAt:new Date(Date.now()-1000*60*60*24*400), settingsMode:"agent",
       users:42, agents:14, minsUsed:18200, minsCap:50000, callsToday:2400, answerRate:71,
       features:feats({
         addon_webhooks:true, addon_whatsapp:true, addon_api:true, addon_mcp:true,
@@ -1866,6 +1974,7 @@ function seedOps(){
       custom:["RFx quote reminder", "Dedicated 1601 series"],
       issues:0, lastActive:new Date(Date.now()-1000*60*2) },
     { id:"tn4", name:"Plant Healthcare", plan:"growth", sector:"healthcare", status:"risk",
+      signedAt:new Date(Date.now()-1000*60*60*24*120), settingsMode:"company",
       users:9, agents:3, minsUsed:7900, minsCap:8000, callsToday:310, answerRate:49,
       features:feats({
         postcall_learn:false, addon_compliance:true, addon_whatsapp:true,
@@ -1883,6 +1992,7 @@ function seedOps(){
       custom:["KYC voice agent"],
       issues:3, lastActive:new Date(Date.now()-1000*60*55) },
     { id:"tn5", name:"PaaS Logistics", plan:"trial", sector:"logistics", status:"healthy",
+      signedAt:new Date(Date.now()-1000*60*60*24*14), settingsMode:"platform",
       users:3, agents:1, minsUsed:42, minsCap:500, callsToday:8, answerRate:75,
       features:feats({
         attempt_log:false, advanced_test:false, excel_templates:true,
@@ -1909,19 +2019,55 @@ function seedOps(){
         features:feats({}), addonCfg:{}, runtime:defaultRuntime(),
         agentProfiles:agentsFor([["Agent A","Collections","1601","live"]]),
         credentials:[], custom:[], issues:si%5===4?2:0,
+        signedAt:new Date(Date.now()-1000*60*60*24*(30+si*3)), settingsMode:"platform",
         lastActive:new Date(Date.now()-1000*60*(si*7))
       });
     }
     OPS.tenants.forEach(ensureTenantFeatures);
   }
   OPS.flags = [
-    { id:"f1", kind:"capacity", sev:"high", tenantId:"tn4", title:"Minute cap nearly exhausted", detail:"Plant Healthcare used 7,900 of 8,000. Calls may stop mid-campaign tomorrow.", at:new Date(Date.now()-1000*60*40), open:true },
-    { id:"f2", kind:"quality", sev:"high", tenantId:"tn4", title:"Answer rate dropped below 50%", detail:"KYC agent answer rate 49% over last 200 dials. Likely window or CLI issue.", at:new Date(Date.now()-1000*60*95), open:true },
-    { id:"f3", kind:"delivery", sev:"med", tenantId:"tn2", title:"Webhook delivery lag", detail:"SAP outcome webhook p95 is 12s. Queue depth rising.", at:new Date(Date.now()-1000*60*25), open:true },
-    { id:"f4", kind:"quality", sev:"med", tenantId:"tn2", title:"STT confidence low on Tamil", detail:"Deepgram off; Azure Tamil confidence under 0.72 on 8% of turns.", at:new Date(Date.now()-1000*60*200), open:true },
-    { id:"f5", kind:"config", sev:"med", tenantId:"tn1", title:"Facts block still empty on one agent", detail:"Draft facts were never filled. Agent may invent or refuse.", at:new Date(Date.now()-1000*60*500), open:true },
-    { id:"f6", kind:"product", sev:"low", tenantId:"tn5", title:"Attempt log feature off", detail:"Trial tenant cannot export retries. Enable if they ask for ops reports.", at:new Date(Date.now()-1000*60*900), open:false },
-    { id:"f7", kind:"delivery", sev:"med", tenantId:"tn3", title:"MCP tool count grew", detail:"Reliance MCP now exposes 12 tools. Review allow-list before next release.", at:new Date(Date.now()-1000*60*70), open:true }
+    { id:"f1", kind:"capacity", sev:"high", tenantId:"tn4", source:"auto",
+      title:"Minute cap nearly exhausted",
+      detail:"Plant Healthcare used 7,900 of 8,000. Calls may stop mid-campaign tomorrow.",
+      detect:"Usage meter crossed 98% of the minute cap.",
+      fix:"Boost +1,000 minutes or pause running campaigns; notify their owner.",
+      at:new Date(Date.now()-1000*60*40), open:true },
+    { id:"f2", kind:"quality", sev:"high", tenantId:"tn4", source:"auto",
+      title:"Answer rate dropped below 50%",
+      detail:"KYC agent answer rate 49% over last 200 dials. Likely window or CLI issue.",
+      detect:"Rolling answer-rate rule on last 200 dials.",
+      fix:"Open tenant → Agents → check calling window & CLI; spot-check 5 no-answers.",
+      at:new Date(Date.now()-1000*60*95), open:true },
+    { id:"f3", kind:"delivery", sev:"med", tenantId:"tn2", source:"auto",
+      title:"Webhook delivery lag",
+      detail:"SAP outcome webhook p95 is 12s. Queue depth rising.",
+      detect:"Webhook health probe (p95 latency + queue depth).",
+      fix:"Open Add-ons → Webhooks; verify URL; replay failed events.",
+      at:new Date(Date.now()-1000*60*25), open:true },
+    { id:"f4", kind:"quality", sev:"med", tenantId:"tn2", source:"auto",
+      title:"STT confidence low on Tamil",
+      detail:"Deepgram off; Azure Tamil confidence under 0.72 on 8% of turns.",
+      detect:"Per-language STT confidence sampler on live turns.",
+      fix:"Company Runtime → switch STT or enable Deepgram for Tamil queues.",
+      at:new Date(Date.now()-1000*60*200), open:true },
+    { id:"f5", kind:"config", sev:"med", tenantId:"tn1", source:"auto",
+      title:"Facts block still empty on one agent",
+      detail:"Draft facts were never filled. Agent may invent or refuse.",
+      detect:"Pre-publish lint: required facts empty on live agent.",
+      fix:"View-as tenant → Script facts; fill truths; Talk again; Publish.",
+      at:new Date(Date.now()-1000*60*500), open:true },
+    { id:"f6", kind:"product", sev:"low", tenantId:"tn5", source:"customer",
+      title:"Attempt log feature off",
+      detail:"Customer asked for retry export for ERP. Feature is off on trial.",
+      detect:"Customer reported via support note on Settings.",
+      fix:"Enable Attempt log on tenant Features, or explain trial limit.",
+      at:new Date(Date.now()-1000*60*900), open:false },
+    { id:"f7", kind:"delivery", sev:"med", tenantId:"tn3", source:"ops",
+      title:"MCP tool count grew",
+      detail:"Reliance MCP now exposes 12 tools. Review allow-list before next release.",
+      detect:"Ops review after tenant config change.",
+      fix:"Open MCP config; trim allow-list; ack when reviewed.",
+      at:new Date(Date.now()-1000*60*70), open:true }
   ];
   OPS.requests = [
     { id:"rq1", tenantId:"tn1", addonId:"addon_whatsapp", status:"pending",
@@ -5273,14 +5419,15 @@ function setAddons(){
     offList.forEach(function(a){
       var st = addonStatus(t, a.id);
       h += '<div class="toggle-row"><div class="grow min0"><div class="t">' + esc(a.name) +
-        ' <span class="pill trunc-pill" style="margin-left:6px">' + esc(st) + '</span></div>' +
-        '<div class="d">' + esc(a.desc) + '</div></div>';
+        ' <span class="pill trunc-pill" style="margin-left:6px">' + esc(st) + '</span>' +
+        ' <span class="ops-price" style="font-size:12px;margin-left:6px">' + esc(addonPrice(a)) + '</span></div>' +
+        '<div class="d">' + esc(a.desc) + ' · billed monthly if approved</div></div>';
       if(st === "pending"){
         h += '<span class="pill warn">Requested</span>';
       } else if(st === "rejected"){
-        h += '<button class="btn sm" data-do="reqAddon" data-v="' + a.id + '">Request again</button>';
+        h += '<button class="btn sm" data-do="reqAddon" data-v="' + a.id + '">Request again · ' + esc(addonPrice(a)) + '</button>';
       } else {
-        h += '<button class="btn sm pri" data-do="reqAddon" data-v="' + a.id + '">Request</button>';
+        h += '<button class="btn sm pri" data-do="reqAddon" data-v="' + a.id + '">Request · ' + esc(addonPrice(a)) + '</button>';
       }
       h += '</div>';
     });
@@ -5786,7 +5933,8 @@ function viewModal(){
    OPS CONSOLE — super admin
    ============================================================ */
 var OPS_NAV_WORK = [
-  ["overview","Inbox",I.home],
+  ["overview","Dashboard",I.home],
+  ["inbox","Inbox",I.call],
   ["requests","Requests",I.info],
   ["tenants","Customers",I.agent]
 ];
@@ -5798,7 +5946,7 @@ var OPS_NAV_SYS = [
   ["features","Catalog",I.shield]
 ];
 var OPS_NAV = OPS_NAV_WORK.concat(OPS_NAV_SYS);
-var OPS_MOB_PRIMARY = ["overview","requests","tenants","platform","more"];
+var OPS_MOB_PRIMARY = ["overview","inbox","tenants","requests","more"];
 
 function opsKindLabel(k){
   return ({
@@ -5822,6 +5970,7 @@ function opsSevRank(s){ return ({ high:0, med:1, low:2 })[s] || 9; }
 function buildOpsCases(){
   var cases = [];
   openFlags().forEach(function(f){
+    enrichFlag(f);
     cases.push({
       id:f.id, source:"flag", kind:f.kind || inferFlagKind(f), sev:f.sev || "med",
       tenantId:f.tenantId, title:f.title, detail:f.detail, at:f.at, open:f.open, raw:f
@@ -5905,7 +6054,7 @@ function viewAdminShell(){
   h += '<nav class="nav" aria-label="Ops">';
   h += '<div class="ops-nav-group">Work</div>';
   OPS_NAV_WORK.forEach(function(n){
-    var b = n[0] === "overview" ? inbox : (n[0] === "requests" ? reqs : (n[0] === "tenants" ? OPS.tenants.length : 0));
+    var b = n[0] === "inbox" ? inbox : (n[0] === "requests" ? reqs : (n[0] === "tenants" ? OPS.tenants.length : 0));
     h += navBtn(n, b);
   });
   h += '<div class="ops-nav-group">System</div>';
@@ -5920,12 +6069,13 @@ function viewAdminShell(){
     '<div class="faint" style="font-size:11px">' + esc(OPS.operator.role) + '</div></span></button>';
   h += '</div></aside>';
 
-  var wide = S.aroute === "tenants" || S.aroute === "usage" || S.aroute === "requests" || S.aroute === "overview";
+  var wide = S.aroute === "tenants" || S.aroute === "usage" || S.aroute === "requests" || S.aroute === "overview" || S.aroute === "inbox";
   h += '<div class="main"><div class="top">' + adminCrumbs() + '<span class="grow"></span>' +
     '<span class="ops-badge" title="Open work">' + num(inbox) + ' open</span>' +
-    '<button class="btn sm" data-do="ago" data-v="overview">Inbox</button></div>';
+    '<button class="btn sm" data-do="ago" data-v="inbox">Inbox</button></div>';
   h += '<div class="body' + (wide ? " wide" : "") + '" id="main" tabindex="-1">';
-  if(S.aroute === "overview")  h += viewOpsOverview();
+  if(S.aroute === "overview")  h += viewOpsDashboard();
+  else if(S.aroute === "inbox") h += viewOpsOverview();
   else if(S.aroute === "requests") h += viewOpsRequests();
   else if(S.aroute === "tenants")  h += viewOpsTenants();
   else if(S.aroute === "platform") h += viewOpsPlatform();
@@ -5961,7 +6111,7 @@ function viewAdminShell(){
 }
 
 function adminCrumbs(){
-  var nm = { overview:"Inbox", requests:"Requests", tenants:"Customers", platform:"Platform", prompts:"Prompts",
+  var nm = { overview:"Dashboard", inbox:"Inbox", requests:"Requests", tenants:"Customers", platform:"Platform", prompts:"Prompts",
     testing:"Testing", usage:"Usage", features:"Catalog" }[S.aroute] || "Ops";
   if(S.aroute === "tenants" && S.asub){
     var t = tenantById(S.asub);
@@ -5979,6 +6129,80 @@ function adminCrumbs(){
       '<span class="sl">/</span><span class="entity-name trunc">' + esc(p ? p.name : "") + '</span></div>';
   }
   return '<div class="crumb"><span class="entity-name" style="font-size:15px">' + esc(nm) + '</span></div>';
+}
+
+
+function viewOpsDashboard(){
+  var tenants = OPS.tenants;
+  var callsToday = tenants.reduce(function(s,t){ return s + (t.callsToday||0); }, 0);
+  var minsUsed = tenants.reduce(function(s,t){ return s + (t.minsUsed||0); }, 0);
+  var openN = openFlags().length;
+  var pending = pendingRequests();
+  var pendTot = pendingAddonTotal();
+  /* North star: answered-connected minutes / successful commercial throughput proxy */
+  var north = Math.round(callsToday * 0.58);
+  var revMo = tenants.reduce(function(s,t){
+    var base = t.plan === "enterprise" ? 149999 : (t.plan === "growth" ? 49999 : 0);
+    ensureTenantFeatures(t);
+    OPS.addons.forEach(function(a){ if(t.features[a.id] && a.priceInr) base += a.priceInr; });
+    return s + base;
+  }, 0);
+  var maxM = Math.max.apply(null, OPS.usageDays.map(function(d){ return d.mins; })) || 1;
+  var topCust = tenants.slice().sort(function(a,b){ return (b.minsUsed||0)-(a.minsUsed||0); }).slice(0,5);
+  var topIssues = openFlags().map(enrichFlag).slice().sort(function(a,b){
+    return opsSevRank(a.sev)-opsSevRank(b.sev);
+  }).slice(0,5);
+
+  var h = '<div class="ph"><h2>Ops dashboard</h2>' +
+    '<p class="d">Internal only — no customer plans apply here. North-star and commercial health across every tenant.</p></div>';
+
+  h += '<div class="ops-dash-grid">';
+  h += '<div class="ops-kpi north"><div class="k">North star</div><div class="v">' + num(north) + '</div><div class="s">Connected conversations today (proxy)</div></div>';
+  h += '<div class="ops-kpi"><div class="k">Calls today</div><div class="v">' + num(callsToday) + '</div><div class="s">Across ' + tenants.length + ' customers</div></div>';
+  h += '<div class="ops-kpi"><div class="k">Minutes used</div><div class="v">' + num(minsUsed) + '</div><div class="s">Against tenant caps</div></div>';
+  h += '<div class="ops-kpi"><div class="k">MRR (est.)</div><div class="v">' + inr(revMo) + '</div><div class="s">Plans + enabled add-ons</div></div>';
+  h += '</div>';
+
+  h += '<div class="ops-dash-grid">';
+  h += '<div class="ops-kpi"><div class="k">Open issues</div><div class="v">' + openN + '</div><div class="s"><button class="btn sm" data-do="ago" data-v="inbox">Go to inbox</button></div></div>';
+  h += '<div class="ops-kpi"><div class="k">Add-on asks</div><div class="v">' + pending.length + '</div><div class="s">' + inr(pendTot.sum) + '/mo if all approved</div></div>';
+  h += '<div class="ops-kpi"><div class="k">At risk / watch</div><div class="v">' + tenants.filter(function(x){ return x.status==="risk"||x.status==="watch"; }).length + '</div><div class="s">Needs Ops attention</div></div>';
+  h += '<div class="ops-kpi"><div class="k">Customers</div><div class="v">' + tenants.length + '</div><div class="s">Internal console · no Ops plan</div></div>';
+  h += '</div>';
+
+  h += '<div class="ops-charts">';
+  h += '<div class="card pad"><div class="lbl mb12">Minutes this week</div><div class="ops-bar-chart">';
+  OPS.usageDays.forEach(function(d){
+    var ht = Math.max(8, Math.round(d.mins / maxM * 120));
+    h += '<div class="b"><i style="height:' + ht + 'px"></i><span>' + esc(d.day) + '</span></div>';
+  });
+  h += '</div></div>';
+  h += '<div class="card pad"><div class="lbl mb12">Calls this week</div><div class="ops-bar-chart">';
+  var maxC = Math.max.apply(null, OPS.usageDays.map(function(d){ return d.calls; })) || 1;
+  OPS.usageDays.forEach(function(d){
+    var ht = Math.max(8, Math.round(d.calls / maxC * 120));
+    h += '<div class="b"><i style="height:' + ht + 'px;background:var(--ok);opacity:.8"></i><span>' + esc(d.day) + '</span></div>';
+  });
+  h += '</div></div></div>';
+
+  h += '<div class="ops-split">';
+  h += '<div><span class="lbl">Top customers by minutes</span><div class="card mt8"><table class="tbl"><thead><tr><th>Customer</th><th>Plan</th><th class="num">Mins</th><th class="num">Calls</th></tr></thead><tbody>';
+  topCust.forEach(function(t){
+    h += '<tr class="click" data-do="openten" data-v="' + t.id + '"><td><b>' + esc(t.name) + '</b></td><td class="mut">' + esc(t.plan) + '</td>' +
+      '<td class="num">' + num(t.minsUsed) + '</td><td class="num">' + num(t.callsToday) + '</td></tr>';
+  });
+  h += '</tbody></table></div></div>';
+  h += '<div><span class="lbl">Top open issues</span><div class="card mt8"><table class="tbl"><thead><tr><th>Sev</th><th>Source</th><th>Issue</th></tr></thead><tbody>';
+  if(!topIssues.length) h += '<tr><td colspan="3" class="mut pad">Queue clear</td></tr>';
+  topIssues.forEach(function(f){
+    var tn = tenantById(f.tenantId);
+    var src = f.source || "auto";
+    h += '<tr class="click" data-do="ago" data-v="inbox"><td><span class="pill' + (f.sev==="high"?" bad":f.sev==="med"?" warn":"") + '">' + esc(f.sev) + '</span></td>' +
+      '<td><span class="ops-src ' + (src==="customer"?"cust":src==="ops"?"sys":"auto") + '">' + esc(flagSourceLabel(src)) + '</span></td>' +
+      '<td><div class="title">' + esc(f.title) + '</div><div class="detail">' + esc(tn?tn.name:"") + ' · ' + esc(f.fix||"") + '</div></td></tr>';
+  });
+  h += '</tbody></table></div></div></div>';
+  return h;
 }
 
 function viewOpsOverview(){
@@ -6006,8 +6230,13 @@ function viewOpsOverview(){
   var from = list.length ? page * pageSize + 1 : 0;
   var to = Math.min(list.length, (page + 1) * pageSize);
 
-  var h = '<div class="ph"><h2>Ops inbox</h2>' +
-    '<p class="d">Search and filter the queue. Designed for large ticket volume — act on a page at a time.</p></div>';
+  var h = '<div class="ph"><h2>Inbox</h2>' +
+    '<p class="d">Work queue for issues and add-on asks. Most tickets are auto-detected from live calls and usage; some are customer-reported or raised by Ops.</p></div>';
+  h += '<div class="ops-legend">' +
+    '<span><i class="ops-src auto">Auto</i> System / calls / metering</span>' +
+    '<span><i class="ops-src cust">Customer</i> Reported by the tenant</span>' +
+    '<span><i class="ops-src sys">Ops</i> Raised by our team</span>' +
+    '<span><i>Request</i> Paid add-on ask (see price before approve)</span></div>';
 
   h += '<div class="ops-stat-row">';
   h += '<button class="ops-stat' + (high ? " crit" : "") + '" data-do="opsFilt" data-v="sev:high"><div class="k">High</div><div class="v">' + high + '</div><div class="s">Severity</div></button>';
@@ -6063,14 +6292,28 @@ function viewOpsOverview(){
 
 function opsCaseTable(items){
   var h = '<div class="card mb12"><table class="tbl"><thead><tr>' +
-    '<th>Sev</th><th>Type</th><th>Customer</th><th>Ticket</th><th>Age</th><th></th></tr></thead><tbody>';
+    '<th>Sev</th><th>Source</th><th>Type</th><th>Customer</th><th>Issue & fix</th><th>Age</th><th></th></tr></thead><tbody>';
   items.forEach(function(c){
     var tn = c.tenantId ? tenantById(c.tenantId) : null;
+    var raw = c.raw || {};
+    if(c.source === "flag") enrichFlag(raw);
+    var src = c.source === "request" ? "customer" : (c.source === "risk" ? "auto" : (raw.source || "auto"));
+    var srcCls = src === "customer" ? "cust" : (src === "ops" ? "sys" : "auto");
+    var detect = raw.detect || (c.source === "request" ? "Customer requested this paid add-on from Settings." : (c.source === "risk" ? "Tenant health score from open flags + usage." : ""));
+    var fix = raw.fix || (c.source === "request" ? "Review price, approve, then configure on the customer page." : "Open customer and resolve.");
+    var priceBit = "";
+    if(c.source === "request" && raw.addonId){
+      var adp = catalogById(raw.addonId);
+      priceBit = adp ? (' · <span class="ops-price">' + esc(addonPrice(adp)) + '</span>') : "";
+    }
     h += '<tr class="ops-case-row">';
     h += '<td><span class="pill' + (c.sev==="high"?" bad":c.sev==="med"?" warn":"") + '">' + esc(c.sev) + '</span></td>';
+    h += '<td><span class="ops-src ' + srcCls + '">' + esc(flagSourceLabel(src)) + '</span></td>';
     h += '<td><span class="pill trunc-pill">' + esc(opsKindLabel(c.kind)) + '</span></td>';
     h += '<td>' + esc(tn ? tn.name : "Platform") + '</td>';
-    h += '<td><div class="title">' + esc(c.title) + '</div><div class="detail">' + esc(c.detail) + '</div></td>';
+    h += '<td><div class="title">' + esc(c.title) + priceBit + '</div>' +
+      '<div class="detail">' + esc(c.detail) + '</div>' +
+      '<div class="ops-fix"><b>Why:</b> ' + esc(detect) + '<br><b>Fix:</b> ' + esc(fix) + '</div></td>';
     h += '<td class="mut">' + esc(ago(c.at)) + '</td>';
     h += '<td style="text-align:right"><div class="row gap6" style="justify-content:flex-end">';
     if(c.source === "request"){
@@ -6130,25 +6373,35 @@ function viewOpsRequests(){
     var o = { pending:0, approved:1, rejected:2 };
     return (o[a.status]||9) - (o[b.status]||9);
   });
+  var pend = pendingAddonTotal();
   var h = '<div class="ph"><h2>Add-on requests</h2>' +
-    '<p class="d">Approve to unlock the SKU, then configure on the customer page.</p></div>';
+    '<p class="d">Add-ons are paid. Show the monthly price to the customer before approve. Bundle pending asks when one tenant wants several.</p></div>';
+  if(status === "pending" && pend.n){
+    h += '<div class="ops-bundle"><div class="spread"><div><b>All pending add-ons</b>' +
+      '<div class="mut" style="font-size:13px;margin-top:4px">' + pend.n + ' asks · combined <span class="ops-price">' + inr(pend.sum) + '/mo</span> if approved</div></div>' +
+      '<button class="btn pri" data-do="approveAllPending">Approve all (' + inr(pend.sum) + '/mo)</button></div></div>';
+  }
   h += '<div class="ops-inbox-bar mb16">';
   [["pending","Pending"],["approved","Approved"],["rejected","Rejected"],["all","All"]].forEach(function(x){
     h += '<button class="chip' + (status===x[0]?" on":"") + '" data-do="reqFilt" data-v="' + x[0] + '">' + x[1] + '</button>';
   });
   h += '</div>';
   if(!list.length) return h + '<div class="card empty"><h3>Nothing here</h3><p>No requests in this filter.</p></div>';
-  h += '<div class="card"><table class="tbl"><thead><tr><th>When</th><th>Customer</th><th>Add-on</th><th>Note</th><th>Status</th><th></th></tr></thead><tbody>';
+  h += '<div class="card"><table class="tbl"><thead><tr><th>When</th><th>Customer</th><th>Add-on</th><th>Price</th><th>Note</th><th>Status</th><th></th></tr></thead><tbody>';
   list.forEach(function(r){
     var tn = tenantById(r.tenantId); var ad = catalogById(r.addonId);
+    var tenantPend = pendingAddonTotal(r.tenantId);
     h += '<tr><td class="mut">' + esc(ago(r.at)) + '</td>' +
-      '<td><b>' + esc(tn ? tn.name : r.tenantId) + '</b><div class="faint" style="font-size:12px">' + esc(r.by) + '</div></td>' +
+      '<td><b>' + esc(tn ? tn.name : r.tenantId) + '</b><div class="faint" style="font-size:12px">' + esc(r.by) +
+      (r.status==="pending" && tenantPend.n>1 ? (' · ' + tenantPend.n + ' pending · ' + inr(tenantPend.sum) + '/mo bundle') : '') + '</div></td>' +
       '<td>' + esc(ad ? ad.name : r.addonId) + '</td>' +
+      '<td class="ops-price">' + esc(addonPrice(ad)) + '</td>' +
       '<td class="mut">' + esc(r.note) + '</td>' +
       '<td><span class="pill' + (r.status==="pending"?" warn":r.status==="approved"?" ok":"") + '">' + esc(r.status) + '</span></td>' +
       '<td style="text-align:right"><div class="row gap6" style="justify-content:flex-end">';
     if(r.status === "pending"){
-      h += '<button class="btn sm pri" data-do="approveReq" data-v="' + r.id + '">Approve</button>' +
+      h += '<button class="btn sm pri" data-do="approveReq" data-v="' + r.id + '">Approve ' + esc(addonPrice(ad)) + '</button>' +
+        (tenantPend.n>1 ? '<button class="btn sm" data-do="approveTenantBundle" data-v="' + r.tenantId + '">Approve bundle</button>' : '') +
         '<button class="btn sm" data-do="rejectReq" data-v="' + r.id + '">Reject</button>';
     } else if(r.status === "approved"){
       h += '<button class="btn sm" data-do="openten" data-v="' + r.tenantId + '">Configure</button>';
@@ -6163,11 +6416,25 @@ function viewOpsTenants(){
   if(S.asub) return viewOpsTenant(tenantById(S.asub));
   var q = (S.tenantQ || "").toLowerCase();
   var st = S.tenantStatus || "all";
+  var planF = S.tenantPlan || "all";
+  var agF = S.tenantAgents || "all";
+  var sortF = S.tenantSort || "status";
   var list = OPS.tenants.filter(function(t){
+    ensureTenantFeatures(t);
     if(st !== "all" && t.status !== st) return false;
+    if(planF !== "all" && t.plan !== planF) return false;
+    var nAg = t.agentProfiles ? t.agentProfiles.length : (t.agents||0);
+    if(agF === "1" && nAg !== 1) return false;
+    if(agF === "2-5" && (nAg < 2 || nAg > 5)) return false;
+    if(agF === "6+" && nAg < 6) return false;
     if(!q) return true;
     return t.name.toLowerCase().indexOf(q) >= 0 || t.plan.indexOf(q) >= 0 || (t.sector||"").indexOf(q) >= 0;
   }).slice().sort(function(a,b){
+    if(sortF === "name") return a.name.localeCompare(b.name);
+    if(sortF === "agents") return (b.agentProfiles||[]).length - (a.agentProfiles||[]).length;
+    if(sortF === "mins") return (b.minsUsed||0) - (a.minsUsed||0);
+    if(sortF === "signed") return new Date(b.signedAt||0) - new Date(a.signedAt||0);
+    if(sortF === "plan") return String(a.plan).localeCompare(String(b.plan));
     var rank = { risk:0, watch:1, healthy:2 };
     var d = (rank[a.status]||9) - (rank[b.status]||9);
     if(d) return d;
@@ -6190,24 +6457,38 @@ function viewOpsTenants(){
     [["all","All status"],["risk","At risk"],["watch","Watch"],["healthy","Healthy"]].map(function(x){
       return '<option value="' + x[0] + '"' + (st===x[0]?" selected":"") + '>' + x[1] + '</option>';
     }).join("") + '</select>';
+  h += '<select class="fld" data-do="tenantPlan">' +
+    [["all","All plans"],["trial","Trial"],["growth","Growth"],["enterprise","Enterprise"]].map(function(x){
+      return '<option value="' + x[0] + '"' + (planF===x[0]?" selected":"") + '>' + x[1] + '</option>';
+    }).join("") + '</select>';
+  h += '<select class="fld" data-do="tenantAgents">' +
+    [["all","Any # agents"],["1","1 agent"],["2-5","2–5 agents"],["6+","6+ agents"]].map(function(x){
+      return '<option value="' + x[0] + '"' + (agF===x[0]?" selected":"") + '>' + x[1] + '</option>';
+    }).join("") + '</select>';
+  h += '<select class="fld" data-do="tenantSort">' +
+    [["status","Sort: status"],["name","Sort: name"],["agents","Sort: agents"],["mins","Sort: minutes"],["signed","Sort: signed up"],["plan","Sort: plan"]].map(function(x){
+      return '<option value="' + x[0] + '"' + (sortF===x[0]?" selected":"") + '>' + x[1] + '</option>';
+    }).join("") + '</select>';
   h += '<span class="faint" style="font-size:12px">' + num(list.length) + ' matches</span></div>';
 
   h += '<div class="card"><table class="tbl"><thead><tr>' +
-    '<th>Customer</th><th>Plan</th><th>Status</th><th class="num">Agents</th><th class="num">Minutes</th><th class="num">Open</th><th></th>' +
+    '<th>Customer</th><th>Plan</th><th>Status</th><th class="num">Agents</th><th>Signed up</th><th class="num">Minutes</th><th class="num">Open</th><th></th>' +
     '</tr></thead><tbody>';
   if(!slice.length){
-    h += '<tr><td colspan="7" class="mut pad">No customers match.</td></tr>';
+    h += '<tr><td colspan="8" class="mut pad">No customers match.</td></tr>';
   }
   slice.forEach(function(t){
     ensureTenantFeatures(t);
     var u = pct(t.minsUsed, t.minsCap);
     var openN = OPS.flags.filter(function(f){ return f.tenantId === t.id && f.open; }).length;
+    var signed = t.signedAt ? ago(t.signedAt) : "—";
     h += '<tr class="click" data-do="openten" data-v="' + t.id + '">' +
       '<td><b>' + esc(t.name) + '</b>' +
-      '<div class="faint" style="font-size:12px">' + esc(t.sector) + ' · ' + t.users + ' users</div></td>' +
+      '<div class="faint" style="font-size:12px">' + esc(t.sector) + ' · ' + t.users + ' users · ' + esc(settingsModeLabel(t.settingsMode||"company")) + '</div></td>' +
       '<td><span class="pill trunc-pill">' + esc(t.plan) + '</span></td>' +
       '<td>' + tenantStatusPill(t.status) + '</td>' +
       '<td class="num">' + (t.agentProfiles ? t.agentProfiles.length : t.agents) + '</td>' +
+      '<td class="mut">' + esc(signed) + '</td>' +
       '<td class="num">' + num(t.minsUsed) + '<div class="usage-bar' + (u>=95?" crit":u>=80?" hot":"") + '"><i style="width:' + u + '%"></i></div></td>' +
       '<td class="num">' + openN + '</td>' +
       '<td style="text-align:right">' + I.fwd + '</td></tr>';
@@ -6240,7 +6521,7 @@ function viewOpsTenant(t){
     '<button class="btn" data-do="ago" data-v="tenants">Back</button></div></div>';
 
   h += '<div class="tabs">';
-  [["summary","Summary"],["runtime","Runtime"],["agents","Agents"],["addons","Add-ons"],["creds","Credentials"]].forEach(function(x){
+  [["summary","Summary"],["runtime","Runtime"],["settings","Settings"],["agents","Agents"],["addons","Add-ons"],["creds","Credentials"]].forEach(function(x){
     h += '<button class="tab' + (tab===x[0]?" on":"") + '" data-do="ttab" data-v="' + x[0] + '">' + esc(x[1]) + '</button>';
   });
   h += '</div>';
@@ -6278,9 +6559,33 @@ function viewOpsTenant(t){
       '<button class="btn sm" data-do="boostmins" data-v="' + t.id + '">+1,000 minutes</button></div></div></div></div>';
   }
 
+  if(tab === "settings"){
+    h += '<div class="note mb16">' + I.info + '<span><b>Hierarchy:</b> Platform default → Company override → Agent custom. Only one wins per agent. Ops (internal) sets this — customers never pick models without Runtime studio.</span></div>';
+    h += '<div class="card pad mb16"><div class="lbl mb8">Company settings mode</div>';
+    h += '<div class="scope-pills mb12">';
+    [["platform","Use platform defaults"],["company","Company override"],["agent","Allow agent custom"]].forEach(function(x){
+      h += '<button class="chip' + ((t.settingsMode||"company")===x[0]?" on":"") + '" data-do="setTenMode" data-v="' + t.id + ':' + x[0] + '">' + x[1] + '</button>';
+    });
+    h += '</div><p class="mut" style="font-size:13px">Current effective company model: <b>' + esc((t.runtime&&t.runtime.model)||OPS.platform.models.default) + '</b> · Platform default: <b>' + esc(OPS.platform.models.default) + '</b></p></div>';
+    h += '<div class="card pad"><div class="hier-row"><div class="lvl">Platform</div><div>';
+    h += '<div class="t" style="font-weight:600">Global defaults</div><div class="d mut" style="font-size:12.5px">Models, speech, interrupt, compliance — edit under Platform.</div>';
+    h += '<button class="btn sm mt8" data-do="ago" data-v="platform">Open Platform</button></div></div>';
+    h += '<div class="hier-row"><div class="lvl">Company</div><div>';
+    h += '<div class="t" style="font-weight:600">' + esc(t.name) + ' runtime</div>';
+    h += '<div class="d mut" style="font-size:12.5px">Model ' + esc(t.runtime.model) + ' · STT ' + esc(t.runtime.stt) + ' · TTS ' + esc(t.runtime.tts) + '</div>';
+    h += '<button class="btn sm mt8" data-do="ttab" data-v="runtime">Edit company runtime</button></div></div>';
+    h += '<div class="hier-row"><div class="lvl">Agents</div><div>';
+    t.agentProfiles.forEach(function(a){
+      var eff = resolvedRuntime(t, a);
+      h += '<div class="rcpt-r"><span><b>' + esc(a.name) + '</b><div class="faint">' + esc(settingsModeLabel(eff.mode)) + ' → ' + esc(eff.model) + '</div></span>';
+      h += '<button class="btn sm" data-do="openTenAgent" data-v="' + t.id + ':' + a.id + '">Configure</button></div>';
+    });
+    h += '</div></div></div>';
+  }
+
   if(tab === "runtime"){
     var r = t.runtime;
-    h += '<div class="note mb16">' + I.info + '<span>Org defaults for every agent unless an agent override is set. Does not bypass the Pre-Dial Gate.</span></div>';
+    h += '<div class="note mb16">' + I.info + '<span>Company-level runtime (Ops only). Agents inherit unless set to Agent custom. Does not bypass the Pre-Dial Gate.</span></div>';
     h += '<div class="card pad grid2">';
     h += '<div><div class="lbl mb8">Default model</div><select class="fld" id="tr_model">';
     (r.allowedModels || OPS.platform.models.options).forEach(function(o){
@@ -6390,7 +6695,15 @@ function viewOpsTenantAgent(t, a){
   h += '</div>';
   h += '<div class="toggle-row mt16"><div><div class="t">Structured outputs</div><div class="d">Enforce JSON schema on disposition fields</div></div>' +
     '<button class="sw' + (a.structuredOut?" on":"") + '" data-do="agtoggle" data-v="' + t.id + ':' + a.id + ':structuredOut"></button></div>';
-  h += '<div class="toggle-row"><div><div class="t">Agent-level override</div><div class="d">Ignore org defaults for model and speech</div></div>' +
+  h += '<div class="lbl mb8 mt16">Settings preference</div><div class="scope-pills mb12">';
+  var sm = a.settingsMode || (a.override ? "agent" : (t.settingsMode || "company"));
+  [["platform","Platform default"],["company","Company"],["agent","Agent custom"]].forEach(function(x){
+    h += '<button class="chip' + (sm===x[0]?" on":"") + '" data-do="setAgMode" data-v="' + t.id + ':' + a.id + ':' + x[0] + '">' + x[1] + '</button>';
+  });
+  h += '</div>';
+  var eff = resolvedRuntime(t, a);
+  h += '<div class="note mb12">' + I.info + '<span>Effective now: <b>' + esc(eff.model) + '</b> · ' + esc(settingsModeLabel(eff.mode)) + '</span></div>';
+  h += '<div class="toggle-row"><div><div class="t">Agent-level override</div><div class="d">Legacy switch — prefer Settings preference above</div></div>' +
     '<button class="sw' + (a.override?" on":"") + '" data-do="agtoggle" data-v="' + t.id + ':' + a.id + ':override"></button></div>';
   if(tenantHas(t,"addon_tools")){
     h += '<div class="lbl mb8 mt16">Tools (comma-separated)</div>' +
@@ -6478,7 +6791,8 @@ function viewOpsPlatform(){
     ["interrupt","Interruptions"],["compliance","Compliance"]
   ];
   var h = '<div class="ph"><h2>Platform</h2>' +
-    '<p class="d">Integrations, models, speech, barge-in, and compliance defaults. Tenant overrides live on each customer.</p></div>';
+    '<p class="d">Global defaults for every customer. Company and agent layers can override — Ops only. Internal team · no plan required.</p></div>';
+  h += '<div class="note mb16">' + I.shield + '<span><b>Preference order:</b> Agent custom → Company override → Platform default. Compliance gate rules cannot be disabled at any layer.</span></div>';
   h += '<div class="tabs">';
   tabs.forEach(function(t){
     h += '<button class="tab' + (tab === t[0] ? " on" : "") + '" data-do="ptab" data-v="' + t[0] + '">' + esc(t[1]) + '</button>';
@@ -6673,7 +6987,8 @@ function viewOpsFeatures(){
   OPS.addons.forEach(function(a){
     var nOn = OPS.tenants.filter(function(t){ ensureTenantFeatures(t); return t.features[a.id]; }).length;
     h += '<div class="toggle-row"><div class="grow min0"><div class="t">' + esc(a.name) +
-      ' <span class="pill trunc-pill" style="margin-left:6px">' + nOn + ' tenants</span></div>' +
+      ' <span class="pill trunc-pill" style="margin-left:6px">' + nOn + ' tenants</span>' +
+      ' <span class="ops-price" style="margin-left:6px">' + esc(addonPrice(a)) + '</span></div>' +
       '<div class="d">' + esc(a.desc) + ' · <span class="mono">' + esc(a.id) + '</span></div></div>' +
       '<button class="sw' + (a.defaultOn ? " on" : "") + '" data-do="featdef" data-v="' + a.id + '"></button></div>';
   });
@@ -7139,7 +7454,7 @@ function parseHash(){
 function loadDemo(){
   stopAllCampaignTimers();
   seedOps();
-  DB.org = { name:"Northline Supply", sector:"b2b", plan:"trial", minsUsed:186, minsTotal:500, tenantId:"tn1" };
+  DB.org = { name:"Northline Supply", sector:"b2b", plan:"trial", minsUsed:320, minsTotal:500, tenantId:"tn1" };
   DB.agents = []; DB.campaigns = []; DB.calls = []; DB.numbers = []; DB.blocks = []; DB.team = []; DB.audit = [];
 
   var c = { job:"Call customers whose invoice payment is overdue and ask when they will pay",
@@ -7291,8 +7606,16 @@ function act(d, v, el){
   if(d === "tenantPage"){
     var tq = (S.tenantQ || "").toLowerCase();
     var tst = S.tenantStatus || "all";
+    var tpl = S.tenantPlan || "all";
+    var tag = S.tenantAgents || "all";
     var tFiltered = OPS.tenants.filter(function(t){
+      ensureTenantFeatures(t);
       if(tst !== "all" && t.status !== tst) return false;
+      if(tpl !== "all" && t.plan !== tpl) return false;
+      var nAg = t.agentProfiles ? t.agentProfiles.length : (t.agents||0);
+      if(tag === "1" && nAg !== 1) return false;
+      if(tag === "2-5" && (nAg < 2 || nAg > 5)) return false;
+      if(tag === "6+" && nAg < 6) return false;
       if(!tq) return true;
       return t.name.toLowerCase().indexOf(tq) >= 0 || t.plan.indexOf(tq) >= 0 || (t.sector||"").indexOf(tq) >= 0;
     });
@@ -7307,6 +7630,43 @@ function act(d, v, el){
   }
   if(d === "reqFilt"){ S.reqFilt = v; render(); return; }
   if(d === "tenantStatus"){ S.tenantStatus = v; S.tenantPage = 0; render(); return; }
+  if(d === "tenantPlan"){ S.tenantPlan = v || "all"; S.tenantPage = 0; render(); return; }
+  if(d === "tenantAgents"){ S.tenantAgents = v || "all"; S.tenantPage = 0; render(); return; }
+  if(d === "tenantSort"){ S.tenantSort = v || "status"; S.tenantPage = 0; render(); return; }
+  if(d === "setTenMode"){
+    var sm = (v||"").split(":"); var stm = tenantById(sm[0]);
+    if(stm){ stm.settingsMode = sm[1]; render(); toast("Company settings mode: " + settingsModeLabel(sm[1])); }
+    return;
+  }
+  if(d === "setAgMode"){
+    var am = (v||"").split(":"); var atn = tenantById(am[0]); var aag = atn && tenantAgentById(atn, am[1]);
+    if(aag){
+      aag.settingsMode = am[2];
+      aag.override = am[2] === "agent";
+      if(am[2] === "platform"){ var pr = defaultRuntime(); aag.model = pr.model; aag.stt = pr.stt; aag.tts = pr.tts; aag.voice = pr.voice; }
+      if(am[2] === "company" && atn.runtime){ aag.model = atn.runtime.model; aag.stt = atn.runtime.stt; aag.tts = atn.runtime.tts; aag.voice = atn.runtime.voice; }
+      render(); toast("Agent uses " + settingsModeLabel(am[2]));
+    }
+    return;
+  }
+  if(d === "approveAllPending"){
+    var tot = pendingAddonTotal();
+    (OPS.requests||[]).forEach(function(r){
+      if(r.status !== "pending") return;
+      r.status = "approved";
+      var tt = tenantById(r.tenantId); if(tt){ ensureTenantFeatures(tt); tt.features[r.addonId] = true; tt.addonState[r.addonId] = "enabled"; }
+    });
+    render(); toast("Approved all pending · " + inr(tot.sum) + "/mo"); return;
+  }
+  if(d === "approveTenantBundle"){
+    var totB = pendingAddonTotal(v);
+    (OPS.requests||[]).forEach(function(r){
+      if(r.status !== "pending" || r.tenantId !== v) return;
+      r.status = "approved";
+      var tb = tenantById(r.tenantId); if(tb){ ensureTenantFeatures(tb); tb.features[r.addonId] = true; tb.addonState[r.addonId] = "enabled"; }
+    });
+    render(); toast("Bundle approved · " + inr(totB.sum) + "/mo"); return;
+  }
   if(d === "opsMore"){ S.opsMore = !S.opsMore; render(); return; }
 
   if(d === "ptab"){ S.aroute = "platform"; S.atab.platform = v; render(); return; }
@@ -7491,7 +7851,8 @@ function act(d, v, el){
       var adq = catalogById(rq.addonId);
       if(adq && !tq.addonCfg[adq.configKey]) tq.addonCfg[adq.configKey] = {};
     }
-    render(); toast("Approved. Configure on the customer page."); return;
+    var adOk = catalogById(rq.addonId);
+    render(); toast("Approved " + (adOk?adOk.name:"add-on") + " · " + addonPrice(adOk), "ok"); return;
   }
   if(d === "rejectReq"){
     var rj = requestById(v);
