@@ -589,8 +589,20 @@ hr.sep{border:0; border-top:1px solid var(--line); margin:20px 0;}
    ============================================================ */
 .cx{position:fixed; inset:0; z-index:60; background:var(--bg); display:flex; flex-direction:column;}
 .cx-top{
-  height:56px; flex:none; border-bottom:1px solid var(--line); background:var(--panel);
-  display:flex; align-items:center; gap:12px; padding:0 20px;
+  height:auto; min-height:56px; flex:none; border-bottom:1px solid var(--line); background:var(--panel);
+  display:flex; align-items:center; gap:12px; padding:10px 20px;
+}
+.cx-top .cx-id{
+  display:flex; flex-direction:column; gap:2px; min-width:0; flex:1;
+}
+.cx-top .cx-id .lbl{margin:0;}
+.cx-top .entity-name{
+  display:block; font-size:15px; margin:0; line-height:1.25;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.cx-top .entity-sub{
+  display:block; margin:0; font-size:12px; line-height:1.35; max-width:none;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
 }
 .cx-body{flex:1; display:flex; min-height:0;}
 .cx-left{
@@ -937,12 +949,24 @@ hr.sep{border:0; border-top:1px solid var(--line); margin:20px 0;}
   min-width:0; overflow:hidden;
 }
 .lcard:hover{border-color:var(--line2); transform:translateY(-1px); box-shadow:var(--shadow);}
-.lcard .t{font-family:var(--display); font-weight:700; font-size:15px; letter-spacing:-.02em;}
-.lcard .s{color:var(--mut); font-size:12.5px; margin-top:3px; line-height:1.45;}
-.lcard > .pill,.lcard > .pill.ok{flex-shrink:0; max-width:38%;}
-.lcard .r{text-align:right; flex:none;}
-.lcard .r .v{font-family:var(--display); font-weight:600; font-size:15px;}
-.lcard .r .k{font-size:11px; color:var(--faint);}
+.lcard > .grow{
+  display:flex; flex-direction:column; align-items:flex-start; gap:3px; min-width:0; flex:1;
+}
+.lcard .t{
+  display:block; width:100%; font-family:var(--display); font-weight:700; font-size:15px;
+  letter-spacing:-.02em; line-height:1.25; color:var(--ink);
+}
+.lcard .s{
+  display:block; width:100%; color:var(--mut); font-size:12.5px; margin-top:0; line-height:1.45;
+}
+.lcard .meter{display:block; width:100%; max-width:220px; margin-top:6px;}
+.lcard > .pill,.lcard > .pill.ok{flex-shrink:0; max-width:28%;}
+.lcard .r{
+  display:flex; flex-direction:column; align-items:flex-end; justify-content:center;
+  gap:2px; text-align:right; flex:none; min-width:3.5rem; padding-left:4px;
+}
+.lcard .r .v{display:block; font-family:var(--display); font-weight:600; font-size:15px; line-height:1.15;}
+.lcard .r .k{display:block; font-size:11px; color:var(--faint); line-height:1.2;}
 
 /* tabs */
 .tabs{display:flex; gap:2px; border-bottom:1px solid var(--line); margin-bottom:22px;}
@@ -1032,13 +1056,23 @@ hr.sep{border:0; border-top:1px solid var(--line); margin:20px 0;}
 .call-out .k{font-size:10.5px; color:var(--faint); text-transform:uppercase; letter-spacing:.08em; font-weight:700;}
 .call-out .v{margin-top:4px; font-weight:500;}
 .issue-card{
-  border:1px solid var(--line); border-radius:12px; padding:12px 13px; margin-bottom:10px;
+  border:1px solid var(--line); border-radius:14px; padding:14px 16px; margin-bottom:12px;
   background:color-mix(in srgb, var(--panel) 94%, transparent);
 }
 .issue-card.warn{border-color:color-mix(in srgb, var(--warn) 45%, var(--line)); background:var(--warn-soft);}
 .issue-card.bad{border-color:color-mix(in srgb, var(--bad) 35%, var(--line)); background:color-mix(in srgb, var(--bad-soft) 70%, var(--panel));}
-.issue-card .t{font-weight:600; font-size:13.5px; margin-bottom:4px;}
-.issue-card .d{font-size:12.5px; color:var(--mut); line-height:1.55; margin-bottom:10px;}
+.issue-card .aq-kicker{
+  font-size:10px; font-weight:700; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--acc-ink); margin:0 0 8px;
+}
+.issue-card .t{font-weight:650; font-size:14px; margin:0 0 6px; line-height:1.35; letter-spacing:-.01em;}
+.issue-card .d{font-size:13px; color:var(--mut); line-height:1.55; margin:0 0 14px;}
+.issue-card .row{gap:10px;}
+.issue-head{
+  margin:18px 0 12px;
+}
+.issue-head .lbl{margin:0 0 6px; letter-spacing:.1em;}
+.issue-head .mut{margin:0; font-size:12.5px; line-height:1.5; max-width:46ch;}
 .rec-bar{
   display:flex; align-items:center; gap:12px; padding:12px 14px; border-radius:12px;
   border:1px solid var(--line); background:var(--panel2); margin-bottom:16px;
@@ -1099,8 +1133,8 @@ hr.sep{border:0; border-top:1px solid var(--line); margin:20px 0;}
 .sheet-prev{overflow-x:auto; border:1px solid var(--line); border-radius:12px; margin:8px 0 12px; background:var(--panel);}
 .sheet-prev .tbl th,.sheet-prev .tbl td{padding:8px 10px; font-size:12px;}
 .dlpack{display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:flex-end;}
-.cx-top .entity-name{font-size:16px; margin-left:6px;}
-.cx-top .entity-sub{display:inline; margin-left:6px; font-size:13px; margin-top:0;}
+.cx-top .entity-name{font-size:15px;}
+.cx-top .entity-sub{font-size:12px;}
 .drw-h .entity-name{font-size:17px;}
 .drw-h .entity-sub{font-size:12px; margin-top:3px;}
 .dash .tile.live{border-color:color-mix(in srgb, var(--live) 38%, var(--line));}
@@ -1858,7 +1892,7 @@ var OPS = {
   ],
   features:[
     { id:"custom_usecases", name:"Custom use cases", kind:"product", desc:"Operator can add own call goals", defaultOn:true },
-    { id:"postcall_learn", name:"Handle in script", kind:"product", desc:"Suggest script fixes from calls", defaultOn:true },
+    { id:"postcall_learn", name:"Handle in script", kind:"product", desc:"Auto QA self-heal: suggest script fixes from real calls", defaultOn:true },
     { id:"excel_templates", name:"Daily Excel templates", kind:"product", desc:"Input template + current-status download", defaultOn:true },
     { id:"attempt_log", name:"Attempt log export", kind:"product", desc:"Retry and reschedule spreadsheet", defaultOn:true },
     { id:"multi_lang_auto", name:"Auto language switch", kind:"product", desc:"Detect and switch mid-call", defaultOn:false },
@@ -4310,10 +4344,13 @@ function viewComposer(){
   var h = '<div class="cx">';
   h += '<div class="cx-top">' +
          '<button class="btn ghost sm" data-do="cxquit">' + I.back + ' Leave</button>' +
-         '<div class="grow min0 trunc">' +
+         '<div class="cx-id grow min0">' +
            '<span class="lbl">New agent</span>' +
            (c.a.company ? '<span class="entity-name">' + esc(c.a.company) + '</span>' : '') +
-           '<span class="entity-sub">' + esc(c.domain.label) + '</span>' +
+           (c.domain && c.domain.label ? '<span class="entity-sub">' + esc(c.domain.label) +
+             (c.a.company ? "" : "") +
+             (c.a.series ? " · " + esc(c.a.series) + " series" : "") +
+           '</span>' : '') +
          '</div>' +
          pill +
        '</div>';
@@ -5117,7 +5154,7 @@ function campRow(c){
     markSVG(c.id,"m") +
     '<span class="grow min0"><span class="t trunc">' + esc(c.name) + '</span>' +
     '<span class="s trunc" data-live-camp-sub="' + c.id + '">' + esc(campProgressLabel(c)) + '</span>' +
-    '<span class="meter mt8" style="max-width:210px"><i data-live-camp-bar="' + c.id + '" style="width:' + p + '%"></i></span></span>' +
+    '<span class="meter" style="max-width:210px"><i data-live-camp-bar="' + c.id + '" style="width:' + p + '%"></i></span></span>' +
     (c.status === "running" ? '<span class="pill ok trunc-pill">' + lampHtml(true) + 'Running</span>' :
      c.status === "done" ? '<span class="pill trunc-pill">Finished</span>' : '<span class="pill warn trunc-pill">Paused</span>') +
     '<span class="r"><span class="v" data-live-camp-pct="' + c.id + '">' + p + '%</span><span class="k">complete</span></span>' +
@@ -6976,20 +7013,24 @@ function viewDrawer(){
       }
 
       if(c.issues && c.issues.length){
-        h += '<div class="lbl mb8 mt16">Needs your call</div>';
-        h += '<p class="mut mb12" style="font-size:12.5px">These are suggestions only. Nothing changes in the script until you accept one.</p>';
+        var showHeal = featOn("addon_auto_qa") || featOn("postcall_learn");
+        h += '<div class="issue-head"><div class="lbl">Needs your call</div>';
+        h += '<p class="mut">Auto QA · self-heal suggestions. Nothing changes in the script until you accept one.</p></div>';
         c.issues.forEach(function(iss){
           if(iss.handled === "ignored") return;
           var cls = iss.kind === "agent" ? " bad" : " warn";
           h += '<div class="issue-card' + cls + '">';
+          h += '<div class="aq-kicker">Auto QA · self-heal</div>';
           h += '<div class="t">' + esc(iss.title) + '</div>';
           h += '<div class="d">' + esc(iss.detail) + '</div>';
           if(iss.handled === "added"){
             h += '<span class="pill ok">Added to script</span>';
           } else {
             h += '<div class="row gap8 wrap">';
-            if(featOn("postcall_learn") && canEditAgents()){
+            if(showHeal && canEditAgents()){
               h += '<button class="btn sm pri" data-do="handleissue" data-v="' + c.id + ':' + iss.id + '">Handle in script</button>';
+            } else if(!showHeal){
+              h += '<button class="btn sm" data-do="reqAddon" data-v="addon_auto_qa">Request Auto QA</button>';
             }
             h += '<button class="btn sm" data-do="ignoreissue" data-v="' + c.id + ':' + iss.id + '">Ignore</button>';
             h += '</div>';
@@ -7233,13 +7274,14 @@ function viewModal(){
 
   if(m.k === "learn"){
     var iss = m.issue, agL = agentById(m.agentId);
-    h += '<div class="pad-lg"><h3 style="font-size:18px" class="mb8">Handle this in the script</h3>';
-    h += '<p class="mut mb16" style="font-size:13px">Review the suggested handling below. Nothing is saved until you confirm.</p>';
+    h += '<div class="pad-lg"><div class="aq-kicker" style="margin-bottom:8px">Auto QA · self-heal</div>';
+    h += '<h3 style="font-size:18px;letter-spacing:-.02em" class="mb8">Handle this in the script</h3>';
+    h += '<p class="mut mb16" style="font-size:13px;line-height:1.55;max-width:46ch">Review the suggested handling. Nothing is saved until you confirm.</p>';
     h += '<div class="issue-card' + (iss.kind === "agent" ? " bad" : " warn") + '">';
     h += '<div class="t">' + esc(iss.title) + '</div>';
-    h += '<div class="d">' + esc(iss.detail) + '</div></div>';
-    h += '<div class="lbl mb8">Suggested tricky moment</div>';
-    h += '<div class="cardish" style="border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px">';
+    h += '<div class="d" style="margin-bottom:0">' + esc(iss.detail) + '</div></div>';
+    h += '<div class="lbl mb8 mt16">Suggested tricky moment</div>';
+    h += '<div class="cardish" style="border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:14px">';
     h += '<div class="t mb8" style="font-weight:600">' + esc(iss.suggested.trigger) + '</div>';
     h += '<textarea class="fld" id="learnaction" style="min-height:72px">' + esc(iss.suggested.action) + '</textarea></div>';
     h += '<div class="note">' + I.info + '<span>This will be added to <b>' + esc(agL ? agL.name : "the agent") +
@@ -10698,7 +10740,7 @@ function act(d, v, el){
     toast("Playing recording…", "ok"); return;
   }
   if(d === "handleissue"){
-    if(!featOn("postcall_learn")){ toast("Handle in script is off for this account.", "bad"); return; }
+    if(!featOn("postcall_learn") && !featOn("addon_auto_qa")){ toast("Auto QA self-heal is not enabled for this workspace.", "bad"); return; }
     if(!canEditAgents()){ toast("Your role cannot edit scripts.", "bad"); return; }
     var hp = v.split(":");
     var hcall = callById(hp[0]), hiss = findIssue(hp[0], hp[1]);
