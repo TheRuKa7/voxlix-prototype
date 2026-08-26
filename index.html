@@ -1788,7 +1788,7 @@ function seedOps(){
   }
   OPS.tenants = [
     { id:"tn1", name:"Northline Supply", plan:"trial", sector:"b2b", status:"healthy",
-      users:4, agents:2, minsUsed:186, minsCap:500, callsToday:64, answerRate:62,
+      users:4, agents:2, minsUsed:320, minsCap:500, callsToday:120, answerRate:62,
       features:feats({ addon_webhooks:false, addon_whatsapp:false, addon_api:false, addon_mcp:false, addon_crm:false, addon_compliance:false }),
       addonCfg:{},
       runtime: Object.assign(defaultRuntime(), { model:"gpt-5.6-sol-medium", voice:"Meera" }),
@@ -7172,13 +7172,13 @@ function loadDemo(){
     total:1842, done:0, answered:0, won:0, results:{},
     gate:runGate(1935, a.cls), started:new Date(Date.now() - 1000*60*22) };
   DB.campaigns.push(camp);
-  for(var i=0;i<64;i++){
+  for(var i=0;i<120;i++){
     var k = simCall(a, fakeNum(), camp.id, false);
     camp.done++;
     if(k.connected){ camp.answered++; if(a.disp.indexOf(k.outcome) <= 1) camp.won++; }
     camp.results[k.outcome] = (camp.results[k.outcome] || 0) + 1;
   }
-  DB.org.minsUsed = 186;
+  DB.org.minsUsed = Math.min(DB.org.minsTotal, 320);
   DB.testNums = [{ id:nid("t"), num:"+91 98765 43210", label:"You, confirmed when you signed up", at:new Date() }];
   S.screen = "app"; S.route = "home"; S.sub = null; S.mode = "customer";
   S.modal = null; S.drawer = null; S.palette = false;
