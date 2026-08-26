@@ -1552,9 +1552,9 @@ var S = {
 };
 
 var DB = {
-  org:{ name:"Your company", sector:null, plan:"trial", minsUsed:0, minsTotal:500, tenantId:"tn1" },
+  org:{ name:"Your company", sector:null, plan:"trial", minsUsed:0, minsTotal:500, secsUsed:0, tenantId:"tn1", residency:"India", storageRegion:"ap-south-1" },
   user:{ name:"Rushil Kaul", email:"you@company.in", initials:"RK" },
-  agents:[], campaigns:[], calls:[], numbers:[], testNums:[], blocks:[], team:[], audit:[],
+  agents:[], campaigns:[], calls:[], numbers:[], testNums:[], blocks:[], dnc:[], team:[], audit:[],
   webhookLog:[], apiKeys:[], crmSync:{ last:null, status:"idle", pushed:0, failed:0 },
   seq:1
 };
@@ -1757,6 +1757,111 @@ function resolvedRuntime(t, agent){
 function settingsModeLabel(m){
   return ({ platform:"Platform default", company:"Company override", agent:"Agent custom" })[m] || m;
 }
+
+function agentFromProfile(p, tenant){
+  var domainMap = {
+    Collections:"collect", Delivery:"deliver", Appointments:"remind",
+    Leads:"remind", KYC:"collect"
+  };
+  var dom = domainMap[p.domain] || "collect";
+  var a = {
+    id: p.id || nid("a"),
+    name: p.name,
+    job: "Calls for " + (tenant ? tenant.name : "the company"),
+    company: tenant ? tenant.name : DB.org.name,
+    domain: dom,
+    domainLabel: p.domain || "Collections",
+    cls: (p.series === "140") ? "promo" : "service",
+    series: p.series || "1601",
+    window: "9am to 8pm",
+    langs: ["Hindi","English"],
+    voice: (tenant && tenant.runtime && tenant.runtime.voice) || "Meera",
+    audience: "Existing customers",
+    outcome: "Promise or confirm",
+    f: {
+      greet:"Hello, this is " + ((tenant && tenant.runtime && tenant.runtime.voice) || "Meera") + " calling from " + (tenant ? tenant.name : "your company") + ".",
+      persona:"Calm, clear, respectful. Speaks Hindi then English if needed.",
+      objective:"Complete the call goal and capture the disposition.",
+      steps:"1. Confirm identity\n2. State the reason\n3. Capture the outcome\n4. Close politely",
+      facts:"Payment links go by SMS. We do not take card details on the phone.",
+      style:"Short turns. No jargon. Confirm numbers back.",
+      guard:"Never invent prices or legal claims. Stop if asked to speak to a supervisor and offer a callback."
+    },
+    vars: ["name","amount","due_date"],
+    ins: [], outs: [], disp: ["Promised a date","Will pay today","Dispute","Wrong person","Callback"],
+    version: 1,
+    status: p.status || "live",
+    tested: (p.status === "live"),
+    calls: 0, connect: tenant ? (tenant.answerRate || 55) : 55,
+    qa: { pass:true, notes:[] },
+    created: new Date(Date.now()-1000*60*60*24*10),
+    updated: new Date(),
+    history: [{ v:1, at:new Date(), who:"Ops seeded", note:"Loaded via view-as" }],
+    model: p.model, stt: p.stt, tts: p.tts, temperature: p.temperature,
+    tools: p.tools || [], knowledge: p.knowledge || [],
+    serverUrl: p.serverUrl || "", voicemail: p.voicemail || "",
+    maxDurationSec: p.maxDurationSec || 420, structuredOut: !!p.structuredOut,
+    override: !!p.override, settingsMode: p.settingsMode || null,
+    maxAttempts: p.maxAttempts || 3, cliNumberId: null
+  };
+  ensureIO(a);
+  ensureAgentStack(a);
+  return a;
+}
+function hydrateTenantWorkspace(tenant){
+  if(!tenant) return;
+  ensureTenantFeatures(tenant);
+  stopAllCampaignTimers();
+  DB.org.name = tenant.name;
+  DB.org.plan = tenant.plan;
+  DB.org.sector = tenant.sector;
+  DB.org.tenantId = tenant.id;
+  DB.org.minsUsed = tenant.minsUsed || 0;
+  DB.org.minsTotal = tenant.minsCap || 500;
+  DB.org.secsUsed = Math.round((tenant.minsUsed || 0) * 60);
+  DB.agents = [];
+  DB.campaigns = [];
+  DB.calls = [];
+  DB.numbers = [];
+  DB.blocks = [];
+  DB.dnc = DB.dnc || [];
+  if(!DB.dnc.length){
+    DB.dnc = [
+      { id:nid("d"), num:"+91 90000 11111", reason:"Customer asked never to call", at:new Date(Date.now()-1000*60*60*24*20) },
+      { id:nid("d"), num:"+91 98765 00001", reason:"Wrong person · permanent", at:new Date(Date.now()-1000*60*60*24*5) }
+    ];
+  }
+  (tenant.agentProfiles || []).forEach(function(p){
+    var a = agentFromProfile(p, tenant);
+    DB.agents.push(a);
+    ensureNumber(a.series);
+  });
+  var live = DB.agents.filter(function(a){ return a.status === "live"; });
+  var seedN = Math.min(120, Math.max(24, tenant.callsToday || 40));
+  if(live.length){
+    var primary = live[0];
+    var camp = {
+      id:nid("c"), name: primary.domainLabel + " · today",
+      agentId: primary.id, status: tenant.status === "risk" ? "paused" : "running",
+      total: Math.max(seedN * 4, 400), done:0, answered:0, won:0, results:{},
+      gate: runGate(Math.max(seedN * 4, 400), primary.cls),
+      started: new Date(Date.now() - 1000*60*35)
+    };
+    DB.campaigns.push(camp);
+    for(var i=0;i<seedN;i++){
+      var ag = live[i % live.length];
+      var c = simCall(ag, fakeNum(), camp.id, false);
+      camp.done++;
+      if(c.connected){ camp.answered++; if((ag.disp||[]).indexOf(c.outcome) <= 1) camp.won++; }
+      camp.results[c.outcome] = (camp.results[c.outcome] || 0) + 1;
+    }
+    if(camp.status === "running") runCampaign(camp);
+  }
+  if(!DB.testNums.length){
+    DB.testNums = [{ id:nid("t"), num:"+91 98765 43210", label:"You, confirmed", at:new Date() }];
+  }
+}
+
 
 function defaultFeatureMap(){
   var m = {};
@@ -2722,12 +2827,38 @@ function csvEscape(v){
 }
 function downloadCsv(name, rows){
   var csv = rows.map(function(r){ return r.map(csvEscape).join(","); }).join("\n");
-  var blob = new Blob([csv], { type:"text/csv;charset=utf-8" });
+  /* Excel opens this UTF-8 CSV cleanly; production also writes native .xlsx */
+  if(name && /\.csv$/i.test(name) === false) name = name + ".csv";
+  var blob = new Blob(["\ufeff" + csv], { type:"text/csv;charset=utf-8" });
   var el = document.createElement("a");
   el.href = URL.createObjectURL(blob);
   el.download = name;
   document.body.appendChild(el); el.click(); el.remove();
   setTimeout(function(){ URL.revokeObjectURL(el.href); }, 1200);
+}
+function parseSheetFile(file, fallbackCols, done){
+  if(!file){ done(fallbackCols || ["phone"], 0, ""); return; }
+  var name = file.name || "list.csv";
+  var isX = /\.xlsx?$/i.test(name);
+  if(isX){
+    /* Prototype: .xlsx accepted; row count estimated; headers from agent template. Production parses native sheets. */
+    var est = Math.max(10, Math.min(50000, Math.round((file.size || 12000) / 48)));
+    done(fallbackCols && fallbackCols.length ? fallbackCols : ["phone"], est, name);
+    return;
+  }
+  if(typeof FileReader === "undefined"){
+    done(fallbackCols || ["phone"], 2500, name); return;
+  }
+  var reader = new FileReader();
+  reader.onload = function(){
+    var text = String(reader.result || "");
+    var lines = text.split(/\r?\n/).filter(function(x){ return x.trim(); });
+    var cols = (lines[0] || "phone").split(",").map(function(x){ return x.trim().replace(/^"|"$/g,""); });
+    if(cols.indexOf("phone") < 0) cols.unshift("phone");
+    done(cols, Math.max(1, lines.length - 1), name);
+  };
+  reader.onerror = function(){ done(fallbackCols || ["phone"], 2500, name); };
+  reader.readAsText(file);
 }
 function statusLabel(st){
   return ({
@@ -4697,7 +4828,7 @@ function agentScript(a, studio){
   h += '</div><textarea id="asys" class="tall" placeholder="Identity, style, guardrails, goals…">' + esc(a.systemPrompt || "") + '</textarea></div>';
 
   h += '<div class="row gap8 wrap"><button class="btn ghost sm" data-do="scriptmode" data-v="spoken">Preview spoken turns</button>';
-  h += '<button class="btn ghost sm" data-do="atab" data-v="settings">Edit blocks</button></div>';
+  h += '<button class="btn ghost sm" data-do="editblocks">Edit blocks</button></div>';
 
   if(S.scriptMode === "spoken"){
     h += '<div class="mt16">';
@@ -4988,6 +5119,14 @@ function agentSet(a){
   h += '<div class="lbl mb8">Hours</div><select class="fld mb12" id="awindow">' +
        '<option' + (a.window==="9am to 8pm"?" selected":"") + '>9am to 8pm</option>' +
        '<option' + (a.window==="9am to 9pm"?" selected":"") + '>9am to 9pm</option></select>';
+  h += '<div class="lbl mb8">Outbound number (CLI)</div><select class="fld mb12" id="acli">';
+  DB.numbers.forEach(function(n){
+    h += '<option value="' + n.id + '"' + (a.cliNumberId===n.id?" selected":"") + '>' + esc(n.num) + ' · ' + esc(n.series) + '</option>';
+  });
+  if(!DB.numbers.length) h += '<option value="">No numbers yet</option>';
+  h += '</select>';
+  h += '<div class="lbl mb8">Max attempts per contact</div>' +
+    '<input class="fld mb12" id="amaxtry" type="number" min="1" max="5" value="' + (a.maxAttempts||3) + '">';
   h += '<button class="btn mt8" data-do="arules">Save rules</button>';
   h += '<div class="summ mt16" style="border:0;padding:0">';
   h += '<div class="kv"><span class="k">Calls from</span><span class="v mono">' + esc(a.series) + ' series</span></div>';
@@ -5036,7 +5175,7 @@ function viewCampaigns(){
     h += '<div class="card pad mb16">';
     h += '<div class="lbl mb8">Start today’s calls</div>';
     h += '<h3 style="font-size:20px;margin-bottom:6px;letter-spacing:-.02em">Upload today’s list</h3>';
-    h += '<p class="mut mb16" style="font-size:13.5px">Pick the agent, then drop your Excel or CSV. We’ll show how many calls will go out before anything dials.</p>';
+    h += '<p class="mut mb16" style="font-size:13.5px">Pick the agent, then drop today’s sheet (Excel .xlsx or CSV). We’ll show how many calls will go out before anything dials.</p>';
     h += '<div class="lbl mb8">Agent</div><select class="fld mb12" id="dailyag" data-do="dailyag">';
     liveAgents.forEach(function(a){
       h += '<option value="' + a.id + '"' + (pick && pick.id === a.id ? " selected" : "") + '>' + esc(a.name) + '</option>';
@@ -5044,11 +5183,11 @@ function viewCampaigns(){
     h += '</select>';
     if(featOn("excel_templates")){
       h += '<div class="camp-simple-drop">';
-      h += '<div class="t">Drop today’s Excel or CSV</div>';
-      h += '<div class="faint" style="font-size:13px;margin-bottom:14px">Required — we need the contact list to start</div>';
+      h += '<div class="t">Drop today’s sheet</div>';
+      h += '<div class="faint" style="font-size:13px;margin-bottom:14px">Excel (.xlsx) or CSV · required to start</div>';
       h += '<input type="file" accept=".csv,.xlsx,.xls" data-do="upsheet" data-v="' + (pick ? pick.id : "") + '">';
       h += '<div class="row gap8" style="justify-content:center;position:relative;z-index:1;pointer-events:none">';
-      h += '<button class="btn sm" data-do="dltemplate" data-v="' + (pick ? pick.id : "") + '" style="pointer-events:auto">Download blank template</button>';
+      h += '<button class="btn sm" data-do="dltemplate" data-v="' + (pick ? pick.id : "") + '" style="pointer-events:auto">Download Excel-ready template</button>';
       h += '</div></div>';
     } else {
       h += '<button class="btn pri full mb8" data-do="newcamp" data-v="' + (pick ? pick.id : "") + '">Start with contact count</button>';
@@ -5160,8 +5299,10 @@ function viewCampaign(c){
 function gateReceipt(g){
   if(!g) return '<div class="card pad mut mt8">No record.</div>';
   var kept = g.total - g.dnd - g.dupe - g.bad - g.blocked;
+  if(!g.id) g.id = "rcpt-" + Math.random().toString(36).slice(2,9);
   var h = '<div class="rcpt mt8"><div class="rcpt-h">' +
     '<div class="spread"><b>' + num(g.total) + ' uploaded</b><b style="color:var(--ok-t)">' + num(kept) + ' dialled</b></div>' +
+    '<div class="faint" style="font-size:11px;margin-top:4px">Receipt <span class="mono">' + esc(g.id) + '</span> · immutable after launch</div>' +
     '<div class="gate-bar mt8">' +
       '<i style="flex:' + kept + ';background:var(--ok)"></i>' +
       '<i style="flex:' + (g.dnd||0.001) + ';background:var(--bad)"></i>' +
@@ -5266,7 +5407,7 @@ function callTable(list){
    SETTINGS
    ============================================================ */
 var SET_TABS = [
-  ["org","Company"],["nums","Numbers"],["test","Test numbers"],
+  ["org","Company"],["nums","Numbers"],["test","Test numbers"],["dnc","Do-not-call"],
   ["blocks","Reusable blocks"],["addons","Add-ons"],["team","People"],["bill","Plan"],["rec","Compliance record"]
 ];
 
@@ -5283,6 +5424,7 @@ function viewSettings(){
   if(tab === "org")    h += setOrg();
   if(tab === "nums")   h += setNums();
   if(tab === "test")   h += setTest();
+  if(tab === "dnc")    h += setDnc();
   if(tab === "blocks") h += setBlocks();
   if(tab === "addons") h += setAddons();
   if(tab === "team")    h += setTeam();
@@ -5306,12 +5448,37 @@ function setOrg(){
        'Banking and government use 1600, everyone else uses 1601.</p>';
   h += '<button class="btn pri mt16" data-do="saveorg">Save</button></div>';
 
+  h += '<div class="card pad"><h3 style="font-size:15px" class="mb16">Data residency</h3>' +
+    '<div class="summ" style="border:0;padding:0">' +
+    '<div class="kv"><span class="k">Residency</span><span class="v">' + esc(DB.org.residency || "India") + '</span></div>' +
+    '<div class="kv"><span class="k">Storage region</span><span class="v mono">' + esc(DB.org.storageRegion || "ap-south-1") + '</span></div>' +
+    '<div class="kv"><span class="k">Recordings</span><span class="v">90 days · India</span></div>' +
+    '<div class="kv"><span class="k">Audit trail</span><span class="v">5 years</span></div></div>' +
+    '<p class="faint mt12" style="font-size:12px">Call audio, transcripts, and lists stay in India. Ops cannot move this without a signed change.</p></div>';
+
   h += '<div class="card pad"><h3 style="font-size:15px" class="mb16">Look</h3>' +
     '<div class="row gap8"><button class="btn' + (S.theme === "light" ? " pri" : "") +
     '" data-do="theme" data-v="light">' + I.sun + ' Light</button>' +
     '<button class="btn' + (S.theme === "dark" ? " pri" : "") +
     '" data-do="theme" data-v="dark">' + I.moon + ' Dark</button></div></div>';
   h += '</div>';
+  return h;
+}
+function setDnc(){
+  if(!DB.dnc) DB.dnc = [];
+  var h = '<div class="note mb16">' + I.shield + '<span>Your company do-not-call list. The gate removes these before dialling — same as DND for promo lists.</span></div>';
+  h += '<div class="card pad mb16"><div class="lbl mb8">Add a number</div>' +
+    '<div class="row gap8"><input class="fld grow" id="dncnum" placeholder="+91 98765 43210">' +
+    '<input class="fld grow" id="dncreason" placeholder="Reason">' +
+    '<button class="btn pri" data-do="adddnc">Add</button></div></div>';
+  if(!DB.dnc.length) return h + '<div class="card empty"><h3>List is empty</h3><p>Add numbers that must never be dialled.</p></div>';
+  h += '<div class="card"><table class="tbl"><thead><tr><th>Number</th><th>Reason</th><th>Added</th><th></th></tr></thead><tbody>';
+  DB.dnc.forEach(function(x){
+    h += '<tr><td class="mono"><b>' + esc(x.num) + '</b></td><td class="mut">' + esc(x.reason) + '</td>' +
+      '<td class="mut">' + esc(ago(x.at)) + '</td>' +
+      '<td style="text-align:right"><button class="btn sm ghost" data-do="rmdnc" data-v="' + x.id + '">Remove</button></td></tr>';
+  });
+  h += '</tbody></table></div>';
   return h;
 }
 
@@ -5506,12 +5673,8 @@ function setTeam(){
       '<td class="mut">' + esc(r[2]) + '</td><td><span class="pill">' + esc(r[3]) + '</span></td></tr>';
   });
   h += '</tbody></table></div>';
-  h += '<div class="card pad mt16"><div class="lbl mb8">Your role in this prototype</div>' +
-    '<div class="row wrap gap8 mb12">' +
-    [["owner","Owner"],["operator","Operator"],["viewer","Viewer"]].map(function(r){
-      return '<button class="chip' + (S.role===r[0]?" on":"") + '" data-do="setrole" data-v="' + r[0] + '">' + r[1] + '</button>';
-    }).join("") + '</div>' +
-    '<p class="faint" style="font-size:12px">Owner publishes and bills. Operator builds and runs. Viewer looks only.</p></div>';
+  h += '<div class="note mb16">' + I.info + '<span>You are signed in as <b>' + esc(({owner:"Owner",operator:"Operator",viewer:"Viewer"})[S.role]||S.role) +
+    '</b>. Role changes for demos are in the prototype debugger only.</span></div>';
   h += '<div class="card pad mt16"><div class="lbl mb8">Invite somebody</div>' +
     '<div class="row gap8"><input class="fld grow" id="invmail" placeholder="name@company.in"' + (canManageBilling()?"":" disabled") + '>' +
     '<select class="fld" id="invrole" style="width:190px">' +
@@ -5523,12 +5686,14 @@ function setTeam(){
 
 function setBill(){
   var used = DB.org.minsUsed, tot = DB.org.minsTotal;
+  var secs = DB.org.secsUsed != null ? DB.org.secsUsed : Math.round(used * 60);
   var h = '<div class="grid2"><div class="card pad">' +
     '<h3 style="font-size:15px">Free trial</h3>' +
-    '<p class="mut mt4" style="font-size:13px">Fourteen days, 500 minutes, no card.</p>' +
-    '<div class="spread mt16 mb8"><span class="lbl">Minutes used</span>' +
-    '<span class="mono">' + num(used) + ' of ' + num(tot) + '</span></div>' +
-    '<div class="meter"><i style="width:' + pct(used,tot) + '%"></i></div>' +
+    '<p class="mut mt4" style="font-size:13px">Fourteen days, 500 minutes, billed per second of talk time.</p>' +
+    '<div class="spread mt16 mb8"><span class="lbl">Talk time</span>' +
+    '<span class="mono">' + num(secs) + 's · ' + num(used) + ' of ' + num(tot) + ' min</span></div>' +
+    '<div class="meter" data-live="mins-bar"><i style="width:' + pct(used,tot) + '%"></i></div>' +
+    '<p class="faint mt8" style="font-size:12px">Metering is per second. Minutes are shown for the cap only.</p>' +
     '<button class="btn pri mt16" data-do="toast" data-v="Sales will get in touch about a paid plan.">Talk about a paid plan</button></div>';
   h += '<div class="card pad"><h3 style="font-size:15px" class="mb16">What a call costs</h3>' +
     '<div class="summ" style="border:0;padding:0">' +
@@ -5753,8 +5918,8 @@ function viewModal(){
           h += '<div class="t">' + esc(m.fileName) + '</div>';
           h += '<div class="faint" style="font-size:13px;margin-bottom:10px">' + num(m.count || 0) + ' contacts found · click to replace</div>';
         } else {
-          h += '<div class="t">Drop Excel or CSV here</div>';
-          h += '<div class="faint" style="font-size:13px;margin-bottom:10px">Or click to choose a file</div>';
+          h += '<div class="t">Drop today’s sheet here</div>';
+          h += '<div class="faint" style="font-size:13px;margin-bottom:10px">Excel (.xlsx) or CSV · or click to choose</div>';
         }
         h += '<input type="file" accept=".csv,.xlsx,.xls" data-do="mcfile">';
         h += '<div class="row gap8" style="justify-content:center;position:relative;z-index:1;pointer-events:none">';
@@ -5776,13 +5941,14 @@ function viewModal(){
         '<input class="fld mb12" id="mcname" placeholder="e.g. 26 Aug overdue" value="' + esc(m.name || (ag ? ag.domainLabel + " · today" : "")) + '">';
       if(hasFile || !needFile){
         h += '<details class="camp-adv"><summary>Need to match columns? (optional)</summary>';
-        h += '<input class="fld mb12 mt8" id="mccols" value="' + esc(cols.join(",")) + '" placeholder="CSV headings">';
+        h += '<input class="fld mb12 mt8" id="mccols" value="' + esc(cols.join(",")) + '" placeholder="Sheet headings">';
         h += '<div class="map-row"><span class="mono">phone</span><span class="pill ok">required</span></div>';
         (ag ? ag.ins : []).forEach(function(v){
           h += '<div class="map-row"><span class="tok">{{' + esc(v.key) + '}}</span>' +
-            '<select class="fld" data-map="' + esc(v.key) + '">';
+            '<select class="fld" data-do="mcmap" data-v="' + esc(v.key) + '">';
           cols.forEach(function(c){
-            var on = c.trim() === v.key;
+            var mapped = (m.map && m.map[v.key]) || v.key;
+            var on = c.trim() === mapped;
             h += '<option' + (on ? " selected" : "") + '>' + esc(c.trim()) + '</option>';
           });
           h += '</select></div>';
@@ -5821,9 +5987,10 @@ function viewModal(){
       h += '<div class="spread mb8"><span class="mut">Do not call / invalid / duplicates</span><b class="tabular">' + num(removed) + '</b></div>';
       h += '<div class="spread"><span class="mut">Will dial</span><b class="tabular" style="color:var(--ok-t)">' + num(kept) + '</b></div>';
       h += '</div>';
-      h += '<details class="camp-adv mb12"><summary>Full clean-up receipt</summary>' + gateReceipt(g) + '</details>';
+      h += '<details class="camp-adv mb12" open><summary>Full clean-up receipt</summary>' + gateReceipt(g) + '</details>';
       h += '<div class="row gap8 mt8" style="justify-content:flex-end">' +
         '<button class="btn" data-do="mcamp" data-v="back">Back</button>' +
+        '<button class="btn" data-do="dlreceipt">Download receipt</button>' +
         '<button class="btn pri" data-do="mcamp" data-v="launch">Start ' + num(kept) + ' calls</button></div>';
     }
     h += '</div>';
@@ -7305,7 +7472,8 @@ function wire(){
     }
   }
 
-  document.querySelectorAll(".drop.file").forEach(function(zone){
+  /* camp-simple-drop uses native file input — no fake drop path */
+  document.querySelectorAll(".drop.file.LEGACY_REMOVED").forEach(function(zone){
     zone.addEventListener("dragover", function(e){
       e.preventDefault();
       zone.classList.add("over");
@@ -7454,8 +7622,8 @@ function parseHash(){
 function loadDemo(){
   stopAllCampaignTimers();
   seedOps();
-  DB.org = { name:"Northline Supply", sector:"b2b", plan:"trial", minsUsed:320, minsTotal:500, tenantId:"tn1" };
-  DB.agents = []; DB.campaigns = []; DB.calls = []; DB.numbers = []; DB.blocks = []; DB.team = []; DB.audit = [];
+  DB.org = { name:"Northline Supply", sector:"b2b", plan:"trial", minsUsed:320, minsTotal:500, secsUsed:19200, tenantId:"tn1", residency:"India", storageRegion:"ap-south-1" };
+  DB.agents = []; DB.campaigns = []; DB.calls = []; DB.numbers = []; DB.blocks = []; DB.dnc = []; DB.team = []; DB.audit = [];
 
   var c = { job:"Call customers whose invoice payment is overdue and ask when they will pay",
     domain:DOMAINS[0], sure:true, flow:baseFlow(), qi:5, customs:{},
@@ -7495,12 +7663,16 @@ function loadDemo(){
   }
   DB.org.minsUsed = Math.min(DB.org.minsTotal, 320);
   DB.testNums = [{ id:nid("t"), num:"+91 98765 43210", label:"You, confirmed when you signed up", at:new Date() }];
+  DB.dnc = [
+    { id:nid("d"), num:"+91 90000 11111", reason:"Customer asked never to call", at:new Date(Date.now()-1000*60*60*24*20) },
+    { id:nid("d"), num:"+91 98765 00001", reason:"Wrong person · permanent", at:new Date(Date.now()-1000*60*60*24*5) }
+  ];
   S.screen = "app"; S.route = "home"; S.sub = null; S.mode = "customer";
   S.modal = null; S.drawer = null; S.palette = false;
   parseHash();
   render();
   runCampaign(camp);
-  return "Demo account loaded. Open Debug (bottom-left) to switch Ops / roles / plans.";
+  return "Demo account loaded.";
 }
 
 function act(d, v, el){
@@ -7589,7 +7761,7 @@ function act(d, v, el){
       }
       S.opsPage = 0;
     }
-    S.aroute = "overview"; S.opsMore = false; render(); return;
+    S.aroute = "inbox"; S.opsMore = false; render(); return;
   }
   if(d === "opsPage"){
     var listP = filteredOpsCases();
@@ -7865,12 +8037,10 @@ function act(d, v, el){
   if(d === "viewAs"){
     var tv = tenantById(v);
     if(!tv){ toast("Tenant not found.", "bad"); return; }
-    ensureTenantFeatures(tv);
-    DB.org.name = tv.name; DB.org.plan = tv.plan; DB.org.sector = tv.sector;
-    DB.org.tenantId = tv.id; DB.org.minsUsed = tv.minsUsed; DB.org.minsTotal = tv.minsCap;
-    S.mode = "customer"; S.screen = "app"; S.route = "settings"; S.tab.set = "addons";
-    S.drawer = null; S.modal = null;
-    render(); toast("Viewing as " + tv.name); return;
+    hydrateTenantWorkspace(tv);
+    S.mode = "customer"; S.screen = "app"; S.route = "home"; S.sub = null; S.tab = {};
+    S.drawer = null; S.modal = null; S.palette = false;
+    render(); toast("Viewing as " + tv.name + " · " + DB.agents.length + " agents · " + DB.calls.length + " calls"); return;
   }
   if(d === "ttab"){
     S.ttab = v;
@@ -8345,6 +8515,35 @@ function act(d, v, el){
   }
 
   if(d === "scriptmode"){ S.scriptMode = v; S.editField = null; render(); return; }
+  if(d === "editblocks"){ S.tab.agent = "settings"; S.scriptMode = "blocks"; S.editField = null; render(); return; }
+  if(d === "mcmap"){
+    if(S.modal && S.modal.k === "camp"){
+      if(!S.modal.map) S.modal.map = {};
+      S.modal.map[v] = el ? el.value : "";
+    }
+    return;
+  }
+  if(d === "dlreceipt"){
+    var gr = S.modal && S.modal.gate; if(!gr){ toast("No receipt yet.", "bad"); return; }
+    var keptR = gr.total - gr.dnd - gr.dupe - gr.bad - gr.blocked;
+    downloadCsv("gate-receipt-" + (gr.id||"export") + ".csv", [
+      ["receipt_id","uploaded","dnd","duplicates","invalid","company_dnc","will_dial","at"],
+      [gr.id||"", gr.total, gr.dnd, gr.dupe, gr.bad, gr.blocked, keptR, (gr.at?new Date(gr.at).toISOString():"")]
+    ]);
+    toast("Receipt downloaded · " + (gr.id||""), "ok"); return;
+  }
+  if(d === "adddnc"){
+    if(!DB.dnc) DB.dnc = [];
+    var dn = val("dncnum").replace(/\D/g,"").slice(-10);
+    if(dn.length !== 10){ toast("Ten digits, please.", "bad"); return; }
+    DB.dnc.unshift({ id:nid("d"), num:"+91 " + dn.slice(0,5) + " " + dn.slice(5), reason: val("dncreason") || "Blocked", at:new Date() });
+    logIt("Do-not-call added", "+91 …" + dn.slice(-4));
+    render(); toast("Added to do-not-call list."); return;
+  }
+  if(d === "rmdnc"){
+    DB.dnc = (DB.dnc||[]).filter(function(x){ return x.id !== v; });
+    render(); toast("Removed."); return;
+  }
   if(d === "hearblock"){
     var ah = agentById(S.sub); ensureIO(ah);
     hearText(fillTokens(ah.f[v] || ah.f.greet || "", ah));
@@ -8453,6 +8652,8 @@ function act(d, v, el){
     if(secA){ DB.org.sector = secA; ar2.series = seriesFor(ar2.cls, secA); }
     var winA = val("awindow");
     if(winA) ar2.window = winA;
+    a.maxAttempts = Math.max(1, Math.min(5, parseInt(val("amaxtry"),10) || a.maxAttempts || 3));
+    a.cliNumberId = val("acli") || a.cliNumberId;
     render(); toast("Rules saved.", "ok"); return;
   }
   if(d === "hearvoice"){
@@ -8544,9 +8745,14 @@ function act(d, v, el){
     if(!DB.agents.length){ toast("Build an agent first.", "bad"); act("newagent"); return; }
     var aid0 = v || S.dailyAg || (DB.agents[0] ? DB.agents[0].id : null);
     var ag0 = agentById(aid0);
-    S.modal = { k:"camp", step: (v && ag0 && ag0.status === "live") ? 1 : 0, agentId: aid0 };
+    var startStep = 0;
+    if(v && ag0 && ag0.status === "live") startStep = 1;
+    S.modal = { k:"camp", step: startStep, agentId: aid0 };
     S._modalKeep = false;
     if(ag0){ ensureIO(ag0); S.modal.csvCols = sheetHeaders(ag0).join(","); }
+    if(startStep === 1 && featOn("excel_templates") && !S.modal.fileName){
+      /* stay on list step — upload required, no silent continue */
+    }
     render(); return;
   }
   if(d === "mcamp"){
@@ -8577,6 +8783,10 @@ function act(d, v, el){
         mc.count = Math.max(1, parseInt(mc.count,10) || 1);
       }
       mc.csvCols = val("mccols") || mc.csvCols;
+      if(!mc.map) mc.map = {};
+      document.querySelectorAll(".mod [data-do=mcmap]").forEach(function(sel){
+        mc.map[sel.getAttribute("data-v")] = sel.value;
+      });
       var ag3 = agentById(mc.agentId); ensureIO(ag3);
       mc.gate = runGate(mc.count, ag3.cls);
       mc.series = ag3.series; mc.window = ag3.window;
@@ -8625,31 +8835,20 @@ function act(d, v, el){
     if(!mf || mf.k !== "camp") return;
     var fileM = el && el.files && el.files[0];
     if(!fileM){ toast("Choose a file.", "bad"); return; }
-    function applyMcFile(cols, count, name){
+    var agM0 = agentById(mf.agentId);
+    parseSheetFile(fileM, agM0 ? sheetHeaders(agM0) : ["phone"], function(cols, count, name){
       mf.fileName = name;
       mf.count = Math.max(1, count || 1);
       mf.csvCols = cols.join(",");
-      mf.name = mf.name || ((agentById(mf.agentId) || {}).domainLabel || "Campaign") + " · today";
+      if(!mf.map) mf.map = {};
+      (agM0 ? agM0.ins : []).forEach(function(inp){
+        var hit = cols.filter(function(c){ return c.trim().toLowerCase() === inp.key.toLowerCase(); })[0];
+        mf.map[inp.key] = hit ? hit.trim() : (cols[0]||"phone");
+      });
+      mf.name = mf.name || ((agM0 || {}).domainLabel || "Campaign") + " · today";
       render();
-      toast("Loaded " + name + " · " + num(mf.count) + " contacts.");
-    }
-    if(typeof FileReader !== "undefined"){
-      var readerM = new FileReader();
-      readerM.onload = function(){
-        var text = String(readerM.result || "");
-        var lines = text.split(/\r?\n/).filter(function(x){ return x.trim(); });
-        var cols = (lines[0] || "phone").split(",").map(function(x){ return x.trim().replace(/^"|"$/g,""); });
-        if(cols.indexOf("phone") < 0) cols.unshift("phone");
-        applyMcFile(cols, Math.max(1, lines.length - 1), fileM.name);
-      };
-      readerM.onerror = function(){
-        var agM = agentById(mf.agentId);
-        applyMcFile(agM ? sheetHeaders(agM) : ["phone"], 2500, fileM.name);
-      };
-      readerM.readAsText(fileM);
-      return;
-    }
-    applyMcFile(["phone"], 2500, fileM.name);
+      toast("Loaded " + name + " · " + num(mf.count) + " contacts" + (/\.xlsx?$/i.test(name) ? " (Excel demo parse)" : ""));
+    });
     return;
   }
   if(d === "pausecamp"){
@@ -8668,7 +8867,7 @@ function act(d, v, el){
     var agT = agentById(aid);
     if(!agT){ toast("Pick an agent first.", "bad"); return; }
     downloadCsv((agT.name.replace(/\s+/g,"-").toLowerCase()) + "-input-template.csv", templateRows(agT));
-    toast("Template downloaded with one example row."); return;
+    toast("Excel-ready CSV template downloaded (opens in Excel)."); return;
   }
   if(d === "dailyag"){ S.dailyAg = v; render(); return; }
   if(d === "upsheet"){
@@ -8678,8 +8877,8 @@ function act(d, v, el){
     var agU = agentById(aidU);
     if(!agU){ toast("Pick an agent first.", "bad"); return; }
     var file = el && el.files && el.files[0];
-    var fname = file ? file.name : "today.csv";
-    function openMapped(cols, count){
+    if(!file){ toast("Choose a contact list file.", "bad"); return; }
+    parseSheetFile(file, sheetHeaders(agU), function(cols, count, fname){
       ensureIO(agU);
       S.modal = {
         k:"camp", step:1, agentId:agU.id, name:agU.domainLabel + " · today",
@@ -8692,23 +8891,9 @@ function act(d, v, el){
         S.modal.map[inp.key] = hit ? hit.trim() : (cols[0]||"phone");
       });
       render();
-      toast("Loaded " + fname + " · " + num(S.modal.count) + " contacts.");
-    }
-    if(file && typeof FileReader !== "undefined"){
-      var reader = new FileReader();
-      reader.onload = function(){
-        var text = String(reader.result || "");
-        var lines = text.split(/\r?\n/).filter(function(x){ return x.trim(); });
-        var cols = (lines[0] || "phone").split(",").map(function(x){ return x.trim().replace(/^"|"$/g,""); });
-        if(cols.indexOf("phone") < 0) cols.unshift("phone");
-        openMapped(cols, Math.max(1, lines.length - 1));
-      };
-      reader.onerror = function(){ toast("Could not read that file. Try CSV.", "bad"); };
-      reader.readAsText(file);
-      return;
-    }
-    if(!file){ toast("Choose a contact list file.", "bad"); return; }
-    openMapped(sheetHeaders(agU), 2500); return;
+      toast("Loaded " + fname + " · " + num(S.modal.count) + " contacts" + (/\.xlsx?$/i.test(fname) ? " (Excel demo parse)" : ""));
+    });
+    return;
   }
   if(d === "addcol"){
     var agC = agentById(S.sub); ensureIO(agC);
@@ -8898,10 +9083,11 @@ function runGate(total, cls){
   var dnd = cls === "promo" ? Math.round(total * 0.183) : Math.round(total * 0.004);
   var dupe = Math.round(total * 0.026);
   var bad = Math.round(total * 0.011);
-  var blocked = Math.round(total * 0.007);
+  var dncN = (DB.dnc && DB.dnc.length) ? DB.dnc.length : 0;
+  var blocked = Math.max(dncN, Math.round(total * 0.007));
   logIt("Compliance gate run",
     num(total) + " checked, " + num(dnd + dupe + bad + blocked) + " removed before dialling");
-  return { total:total, dnd:dnd, dupe:dupe, bad:bad, blocked:blocked, at:new Date() };
+  return { id:"rcpt-" + Math.random().toString(36).slice(2,9), total:total, dnd:dnd, dupe:dupe, bad:bad, blocked:blocked, at:new Date() };
 }
 
 var NAMES = ["Rakesh Menon","Priya Sharma","Imran Qureshi","Anita Rao","Vikas Jain",
@@ -9139,6 +9325,7 @@ function advanceCampaignQuiet(camp, agent){
     if(outs.indexOf(outcome) <= 1) camp.won++;
     camp.results[outcome] = (camp.results[outcome] || 0) + 1;
     DB.org.minsUsed = Math.min(DB.org.minsTotal, DB.org.minsUsed + 1);
+    DB.org.secsUsed = (DB.org.secsUsed || 0) + (45 + Math.floor(Math.random() * 90));
   } else {
     var miss = Math.random() < 0.55 ? "No answer" : (Math.random() < 0.5 ? "Busy" : "Failed");
     camp.results[miss] = (camp.results[miss] || 0) + 1;
@@ -9424,16 +9611,13 @@ function initAmbient(){
     return "Ops console open.";
   };
   window.voxlixAsTenant = function(id){
-    if(!DB.agents.length) loadDemo();
     seedOps();
     var t = tenantById(id || "tn3");
     if(!t) return "Unknown tenant.";
-    ensureTenantFeatures(t);
-    DB.org.name = t.name; DB.org.plan = t.plan; DB.org.sector = t.sector;
-    DB.org.tenantId = t.id; DB.org.minsUsed = t.minsUsed; DB.org.minsTotal = t.minsCap;
-    S.mode = "customer"; S.screen = "app"; S.route = "settings"; S.tab.set = "addons";
+    hydrateTenantWorkspace(t);
+    S.mode = "customer"; S.screen = "app"; S.route = "home"; S.sub = null; S.tab = {};
     render();
-    return "Viewing as " + t.name + " (" + enabledAddons(t).map(function(a){ return a.name; }).join(", ") + ")";
+    return "Viewing as " + t.name + " · agents " + DB.agents.length + " · calls " + DB.calls.length;
   };
 
   window.addEventListener("hashchange", function(){
