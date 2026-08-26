@@ -1676,7 +1676,8 @@ var S = {
   calc:{ mode:"manual", step:0, answers:{}, volume:10000, talkSecs:90, clis:2, series:"1601", planTier:"growth", vertical:"b2b", addons:[], contact:"" },
   quoteView:null,        /* ops quote detail id */
   aqRunning:null,        /* agent id while Auto QA animates */
-  aqFilt:"open"          /* Auto QA issue filter */
+  aqFilt:"open",         /* Auto QA issue filter */
+  stackCost:null         /* Ops internal STT/LLM/TTS COGS */
 };
 
 var DB = {
@@ -5483,7 +5484,7 @@ function sendOpsQuote(qid){
 
 function viewOpsQuotes(){
   var h = '<div class="spread mb16"><div><h2 style="font-size:18px">Quotes</h2>' +
-    '<p class="mut" style="font-size:13px">Customer requests and Ops-built estimates. Send simulates email only.</p></div>' +
+    '<p class="mut" style="font-size:13px">Customer requests and Ops-built estimates. Send simulates email only. For STT/LLM/TTS COGS see <button class="btn ghost sm" data-do="ago" data-v="stackcosts">Stack costs</button>.</p></div>' +
     '<button class="btn pri sm" data-do="opsNewQuote">New quote</button></div>';
   if(S.opsSub === "calc"){
     h += viewCostCalc({ ops:true });
@@ -6887,6 +6888,245 @@ function viewModal(){
 }
 
 
+
+/* ============================================================
+   INTERNAL STACK COSTS — comparevoiceai.com catalog (2026-07-22)
+   Ops COGS only. Not a customer commercial quote.
+   ============================================================ */
+var VOICE_AI_CATALOG = {"verifiedAt":"2026-07-22","source":"https://comparevoiceai.com/","usdInrDefault":84,"llm":[{"id":"openai_gpt_5_6_sol","name":"GPT-5.6 Sol","provider":"OpenAI","in":5,"out":30,"cache":0.5,"eligible":true},{"id":"openai_gpt_5_6_terra","name":"GPT-5.6 Terra","provider":"OpenAI","in":2.5,"out":15,"cache":0.25,"eligible":true},{"id":"openai_gpt_5_6_luna","name":"GPT-5.6 Luna","provider":"OpenAI","in":1,"out":6,"cache":0.1,"eligible":true},{"id":"openai_gpt_5_4_nano","name":"GPT-5.4 nano","provider":"OpenAI","in":0.2,"out":1.25,"cache":0.02,"eligible":true},{"id":"openai_gpt_5_4_mini","name":"GPT-5.4 mini","provider":"OpenAI","in":0.75,"out":4.5,"cache":0.075,"eligible":true},{"id":"openai_gpt_4_1_mini","name":"GPT-4.1 mini","provider":"OpenAI","in":0.4,"out":1.6,"cache":0.1,"eligible":true},{"id":"openai_gpt_4o_mini","name":"GPT-4o mini","provider":"OpenAI","in":0.15,"out":0.6,"cache":0.075,"eligible":true},{"id":"google_gemini_3_6_flash","name":"Gemini 3.6 Flash","provider":"Google","in":1.5,"out":7.5,"cache":0.15,"eligible":true},{"id":"google_gemini_3_5_flash_lite","name":"Gemini 3.5 Flash-Lite","provider":"Google","in":0.3,"out":2.5,"cache":0.03,"eligible":true},{"id":"google_gemini_3_1_pro_preview","name":"Gemini 3.1 Pro Preview","provider":"Google","in":2,"out":12,"cache":0.2,"eligible":true},{"id":"anthropic_claude_sonnet_5","name":"Claude Sonnet 5","provider":"Anthropic","in":2,"out":10,"cache":0.2,"eligible":true,"note":"Intro price until 2026-08-31"},{"id":"anthropic_claude_opus_4_8","name":"Claude Opus 4.8","provider":"Anthropic","in":5,"out":25,"cache":0.5,"eligible":true},{"id":"anthropic_claude_haiku_4_5","name":"Claude Haiku 4.5","provider":"Anthropic","in":1,"out":5,"cache":0.1,"eligible":true},{"id":"deepseek_v4_flash","name":"DeepSeek V4 Flash","provider":"DeepSeek","in":0.14,"out":0.28,"cache":0.0028,"eligible":true},{"id":"deepseek_v4_pro","name":"DeepSeek V4 Pro","provider":"DeepSeek","in":0.435,"out":0.87,"cache":0.003625,"eligible":true},{"id":"mistral_small_4","name":"Mistral Small 4","provider":"Mistral","in":0.15,"out":0.6,"cache":0.015,"eligible":true},{"id":"mistral_large_3","name":"Mistral Large 3","provider":"Mistral","in":0.5,"out":1.5,"cache":0.05,"eligible":true},{"id":"mistral_medium_3_5","name":"Mistral Medium 3.5","provider":"Mistral","in":1.5,"out":7.5,"cache":0.15,"eligible":true},{"id":"amazon_nova_2_lite_global","name":"Nova 2 Lite","provider":"Amazon","in":0.3,"out":2.5,"cache":0.075,"eligible":true},{"id":"xai_grok_4_5","name":"Grok 4.5","provider":"xAI","in":2,"out":6,"cache":0.3,"eligible":true},{"id":"xai_grok_4_3","name":"Grok 4.3","provider":"xAI","in":1.25,"out":2.5,"cache":0.2,"eligible":true}],"stt":[{"id":"openai_gpt_realtime_whisper","name":"GPT-Realtime-Whisper","provider":"OpenAI","mode":"streaming","usdPerMin":0.017,"eligible":true},{"id":"openai_whisper_1","name":"Whisper","provider":"OpenAI","mode":"pre-recorded","usdPerMin":0.006,"eligible":true},{"id":"google_chirp_3_standard","name":"Chirp 3","provider":"Google","mode":"streaming","usdPerMin":0.016,"eligible":true},{"id":"deepgram_nova_3_mono_streaming","name":"Nova-3 Mono \u00b7 Streaming","provider":"Deepgram","mode":"streaming","usdPerMin":0.0048,"eligible":true},{"id":"deepgram_nova_3_multilingual_streaming","name":"Nova-3 Multilingual \u00b7 Streaming","provider":"Deepgram","mode":"streaming","usdPerMin":0.0058,"eligible":true},{"id":"deepgram_flux_english","name":"Flux English","provider":"Deepgram","mode":"streaming","usdPerMin":0.0065,"eligible":true},{"id":"deepgram_flux_multilingual","name":"Flux Multilingual","provider":"Deepgram","mode":"streaming","usdPerMin":0.0078,"eligible":true},{"id":"elevenlabs_scribe_v2_realtime","name":"Scribe v2 Realtime","provider":"ElevenLabs","mode":"streaming","usdPerMin":0.0065,"eligible":true},{"id":"aws_transcribe_streaming_us_east_1","name":"Amazon Transcribe \u00b7 Streaming","provider":"AWS","mode":"streaming","usdPerMin":0.010002,"eligible":true},{"id":"assemblyai_universal_streaming","name":"Universal-Streaming","provider":"AssemblyAI","mode":"streaming","usdPerMin":0.0025,"eligible":true},{"id":"assemblyai_universal_3_pro_streaming","name":"Universal-3 Pro Streaming","provider":"AssemblyAI","mode":"streaming","usdPerMin":0.0075,"eligible":true},{"id":"speechmatics_standard_realtime","name":"Speechmatics Standard \u00b7 RT","provider":"Speechmatics","mode":"streaming","usdPerMin":0.004,"eligible":true},{"id":"speechmatics_enhanced_realtime","name":"Speechmatics Enhanced \u00b7 RT","provider":"Speechmatics","mode":"streaming","usdPerMin":0.0071666667,"eligible":true},{"id":"mistral_voxtral_mini_transcribe_realtime","name":"Voxtral Mini Transcribe RT","provider":"Mistral","mode":"streaming","usdPerMin":0.006,"eligible":true},{"id":"gladia_solaria_3_realtime","name":"Solaria-3 \u00b7 Realtime","provider":"Gladia","mode":"streaming","usdPerMin":0.0125,"eligible":true},{"id":"sarvam_saaras_v3","name":"Saaras v3","provider":"Sarvam AI","mode":"pre-recorded","inrPerMin":0.5,"eligible":false,"fx":true,"note":"\u20b930/hr \u00b7 needs FX for USD"}],"tts":[{"id":"openai_tts_1","name":"TTS-1","provider":"OpenAI","usdPerMChar":15,"eligible":true},{"id":"openai_tts_1_hd","name":"TTS-1 HD","provider":"OpenAI","usdPerMChar":30,"eligible":true},{"id":"mistral_voxtral_mini_tts","name":"Voxtral Mini TTS","provider":"Mistral","usdPerMChar":16,"eligible":true},{"id":"elevenlabs_flash_v2_5","name":"Flash v2.5","provider":"ElevenLabs","usdPerMChar":50,"eligible":true},{"id":"elevenlabs_turbo_v2_5","name":"Turbo v2.5","provider":"ElevenLabs","usdPerMChar":50,"eligible":true},{"id":"elevenlabs_multilingual_v2","name":"Multilingual v2","provider":"ElevenLabs","usdPerMChar":100,"eligible":true},{"id":"elevenlabs_v3","name":"Eleven v3","provider":"ElevenLabs","usdPerMChar":100,"eligible":true},{"id":"azure_standard_neural","name":"Azure Standard Neural","provider":"Microsoft","usdPerMChar":15,"eligible":true},{"id":"azure_neural_hd","name":"Azure Neural HD","provider":"Microsoft","usdPerMChar":22,"eligible":true},{"id":"google_chirp_3_hd","name":"Chirp 3 HD","provider":"Google","usdPerMChar":30,"eligible":true},{"id":"amazon_polly_neural","name":"Polly Neural","provider":"Amazon","usdPerMChar":16,"eligible":true},{"id":"amazon_polly_generative","name":"Polly Generative","provider":"Amazon","usdPerMChar":30,"eligible":true},{"id":"deepgram_aura_2_payg","name":"Aura-2","provider":"Deepgram","usdPerMChar":30,"eligible":true},{"id":"deepgram_aura_1_payg","name":"Aura-1","provider":"Deepgram","usdPerMChar":15,"eligible":true},{"id":"groq_orpheus_english","name":"Orpheus English","provider":"Groq","usdPerMChar":22,"eligible":true},{"id":"sarvam_bulbul_v3","name":"Bulbul v3","provider":"Sarvam AI","inrPer10kChar":30,"eligible":false,"fx":true,"note":"\u20b930/10K chars \u00b7 needs FX"}]};
+
+function ensureStackCost(){
+  if(!S.stackCost){
+    S.stackCost = {
+      sttId:"deepgram_nova_3_mono_streaming",
+      llmId:"openai_gpt_5_6_luna",
+      ttsId:"deepgram_aura_2_payg",
+      callMin:1.5,
+      agentShare:0.55,
+      turnsPerMin:8,
+      wordsPerMin:150,
+      inTok:420,
+      outTok:90,
+      cacheHit:0.25,
+      monthlyCalls:10000,
+      usdInr:VOICE_AI_CATALOG.usdInrDefault || 84,
+      telUsdPerMin:0.012,
+      includeTel:true
+    };
+  }
+  return S.stackCost;
+}
+
+function catalogFind(kind, id){
+  var list = VOICE_AI_CATALOG[kind] || [];
+  for(var i=0;i<list.length;i++){ if(list[i].id === id) return list[i]; }
+  return null;
+}
+
+function sttUsdPerMin(row, usdInr){
+  if(!row) return null;
+  if(row.usdPerMin != null) return row.usdPerMin;
+  if(row.inrPerMin != null) return row.inrPerMin / (usdInr || 84);
+  return null;
+}
+
+function ttsUsdPerMChar(row, usdInr){
+  if(!row) return null;
+  if(row.usdPerMChar != null) return row.usdPerMChar;
+  if(row.inrPer10kChar != null) return (row.inrPer10kChar * 100) / (usdInr || 84); /* 10k → per M = ×100 */
+  return null;
+}
+
+function internalCostEngine(input){
+  input = input || ensureStackCost();
+  var usdInr = +input.usdInr || 84;
+  var callMin = Math.max(0.25, +input.callMin || 1.5);
+  var agentShare = Math.min(0.95, Math.max(0.05, +input.agentShare || 0.55));
+  var turnsPerMin = Math.max(1, +input.turnsPerMin || 8);
+  var wordsPerMin = Math.max(60, +input.wordsPerMin || 150);
+  var inTok = Math.max(0, +input.inTok || 420);
+  var outTok = Math.max(0, +input.outTok || 90);
+  var cacheHit = Math.min(0.95, Math.max(0, +input.cacheHit || 0));
+  var monthly = Math.max(0, +input.monthlyCalls || 0);
+  var tel = input.includeTel ? (+input.telUsdPerMin || 0) : 0;
+
+  var stt = catalogFind("stt", input.sttId);
+  var llm = catalogFind("llm", input.llmId);
+  var tts = catalogFind("tts", input.ttsId);
+
+  var warnings = [];
+  var sttRate = sttUsdPerMin(stt, usdInr);
+  var ttsRate = ttsUsdPerMChar(tts, usdInr);
+  if(!stt || sttRate == null){ warnings.push("STT excluded or incomplete"); sttRate = 0; }
+  else if(stt.fx) warnings.push("STT uses FX " + usdInr + " INR/USD (" + (stt.note||"") + ")");
+  if(!llm || llm.in == null){ warnings.push("LLM excluded"); llm = { in:0, out:0, cache:0, name:"—" }; }
+  if(!tts || ttsRate == null){ warnings.push("TTS excluded or incomplete"); ttsRate = 0; }
+  else if(tts.fx) warnings.push("TTS uses FX " + usdInr + " INR/USD (" + (tts.note||"") + ")");
+
+  var sttUsd = sttRate * callMin;
+  var turns = turnsPerMin * callMin;
+  var cachedIn = inTok * cacheHit;
+  var freshIn = inTok * (1 - cacheHit);
+  var cachePrice = (llm.cache != null ? llm.cache : llm.in * 0.1);
+  var llmUsd = turns * (
+    (freshIn / 1e6) * llm.in +
+    (cachedIn / 1e6) * cachePrice +
+    (outTok / 1e6) * llm.out
+  );
+  var agentChars = wordsPerMin * agentShare * callMin * 5; /* ~5 chars/word */
+  var ttsUsd = (agentChars / 1e6) * ttsRate;
+  var telUsd = tel * callMin;
+  var perCallUsd = sttUsd + llmUsd + ttsUsd + telUsd;
+  var perMinUsd = perCallUsd / callMin;
+  var monthlyUsd = perCallUsd * monthly;
+  var perCallInr = perCallUsd * usdInr;
+  var monthlyInr = monthlyUsd * usdInr;
+
+  return {
+    stt:stt, llm:llm, tts:tts, warnings:warnings,
+    sttUsd:sttUsd, llmUsd:llmUsd, ttsUsd:ttsUsd, telUsd:telUsd,
+    perCallUsd:perCallUsd, perMinUsd:perMinUsd, monthlyUsd:monthlyUsd,
+    perCallInr:perCallInr, monthlyInr:monthlyInr,
+    agentChars:Math.round(agentChars), turns:Math.round(turns*10)/10,
+    callMin:callMin, monthly:monthly, usdInr:usdInr,
+    verifiedAt:VOICE_AI_CATALOG.verifiedAt, source:VOICE_AI_CATALOG.source
+  };
+}
+
+function usd(n){
+  n = Math.round((n || 0) * 10000) / 10000;
+  if(Math.abs(n) >= 1) return "$" + n.toLocaleString("en-US", { minimumFractionDigits:2, maximumFractionDigits:4 });
+  return "$" + n.toFixed(4);
+}
+
+function stackCostResultHtml(r){
+  var h = '<div class="lbl">Internal COGS · per connected minute</div>';
+  h += '<div class="calc-live" data-sc="permin">' + usd(r.perMinUsd) + '<span class="unit">/min</span></div>';
+  h += '<div class="calc-cap">List rates · verified ' + esc(r.verifiedAt) + ' · <a href="' + esc(r.source) + '" target="_blank" rel="noopener">comparevoiceai.com</a>. Not a customer quote.</div>';
+  h += '<div class="summ mt16" style="border:0;padding:0">';
+  h += '<div class="kv"><span class="k">STT · ' + esc(r.stt && r.stt.name || "—") + '</span><span class="v">' + usd(r.sttUsd) + '/call</span></div>';
+  h += '<div class="kv"><span class="k">LLM · ' + esc(r.llm && r.llm.name || "—") + '</span><span class="v">' + usd(r.llmUsd) + '/call</span></div>';
+  h += '<div class="kv"><span class="k">TTS · ' + esc(r.tts && r.tts.name || "—") + '</span><span class="v">' + usd(r.ttsUsd) + '/call</span></div>';
+  h += '<div class="kv"><span class="k">Telephony (est.)</span><span class="v">' + usd(r.telUsd) + '/call</span></div>';
+  h += '<div class="kv"><span class="k">Per call</span><span class="v"><b>' + usd(r.perCallUsd) + '</b> · ' + inr(r.perCallInr) + '</span></div>';
+  h += '<div class="kv"><span class="k">Monthly · ' + num(r.monthly) + ' calls</span><span class="v"><b>' + usd(r.monthlyUsd) + '</b> · ' + inr(r.monthlyInr) + '</span></div>';
+  h += '</div>';
+  if(r.warnings && r.warnings.length){
+    h += '<p class="faint mt12" style="font-size:12px;margin:0">' + esc(r.warnings.join(" · ")) + '</p>';
+  }
+  return h;
+}
+
+function patchStackCost(){
+  var box = document.querySelector("[data-stack-sticky]");
+  if(!box) return false;
+  box.innerHTML = stackCostResultHtml(internalCostEngine(ensureStackCost()));
+  return true;
+}
+
+function syncStackCostFromDom(){
+  var c = ensureStackCost();
+  function numId(id, fallback){
+    var el = document.getElementById(id); if(!el) return fallback;
+    var n = parseFloat(el.value); return isNaN(n) ? fallback : n;
+  }
+  function valId(id, fallback){
+    var el = document.getElementById(id); return el ? el.value : fallback;
+  }
+  c.sttId = valId("scStt", c.sttId);
+  c.llmId = valId("scLlm", c.llmId);
+  c.ttsId = valId("scTts", c.ttsId);
+  c.callMin = numId("scCallMin", c.callMin);
+  c.agentShare = numId("scShare", c.agentShare);
+  c.turnsPerMin = numId("scTurns", c.turnsPerMin);
+  c.wordsPerMin = numId("scWpm", c.wordsPerMin);
+  c.inTok = numId("scInTok", c.inTok);
+  c.outTok = numId("scOutTok", c.outTok);
+  c.cacheHit = numId("scCache", c.cacheHit);
+  c.monthlyCalls = numId("scMonthly", c.monthlyCalls);
+  c.usdInr = numId("scFx", c.usdInr);
+  c.telUsdPerMin = numId("scTel", c.telUsdPerMin);
+  var telOn = document.getElementById("scTelOn");
+  if(telOn) c.includeTel = !!telOn.checked;
+}
+
+function optGroup(list, selected, labelFn){
+  var by = {};
+  list.forEach(function(row){
+    var p = row.provider || "Other";
+    if(!by[p]) by[p] = [];
+    by[p].push(row);
+  });
+  var h = "";
+  Object.keys(by).sort().forEach(function(p){
+    h += '<optgroup label="' + esc(p) + '">';
+    by[p].forEach(function(row){
+      h += '<option value="' + esc(row.id) + '"' + (row.id===selected?" selected":"") + '>' + esc(labelFn(row)) + '</option>';
+    });
+    h += '</optgroup>';
+  });
+  return h;
+}
+
+function viewOpsStackCosts(){
+  var c = ensureStackCost();
+  var r = internalCostEngine(c);
+  var h = '<div class="ph"><h2>Stack costs</h2>' +
+    '<p class="d">Internal COGS from public STT / LLM / TTS list rates (<a href="' + esc(VOICE_AI_CATALOG.source) + '" target="_blank" rel="noopener">comparevoiceai.com</a>, verified ' +
+    esc(VOICE_AI_CATALOG.verifiedAt) + '). Customer Quotes stay commercial — this is Ops margin math.</p></div>';
+  h += '<div class="note mb16">' + I.shield + '<span>Token-billed, subscription-credit, and host-dependent rows stay out of totals (same honesty rule as comparevoiceai). Sarvam uses your FX rate.</span></div>';
+  h += '<div class="calc-layout"><div class="card pad">';
+  h += '<div class="lbl mb8">Speech-to-text</div><select class="fld mb16" id="scStt" data-do="stackField">' +
+    optGroup(VOICE_AI_CATALOG.stt, c.sttId, function(row){
+      var tag = row.usdPerMin != null ? ("$" + row.usdPerMin.toFixed(4) + "/min") : (row.fx ? "FX" : "—");
+      return row.name + " · " + (row.mode||"") + " · " + tag;
+    }) + '</select>';
+  h += '<div class="lbl mb8">Language model</div><select class="fld mb16" id="scLlm" data-do="stackField">' +
+    optGroup(VOICE_AI_CATALOG.llm, c.llmId, function(row){
+      return row.name + " · $" + row.in + "/$" + row.out + " per 1M";
+    }) + '</select>';
+  h += '<div class="lbl mb8">Text-to-speech</div><select class="fld mb16" id="scTts" data-do="stackField">' +
+    optGroup(VOICE_AI_CATALOG.tts, c.ttsId, function(row){
+      var tag = row.usdPerMChar != null ? ("$" + row.usdPerMChar + "/1M chars") : (row.fx ? "FX" : "—");
+      return row.name + " · " + tag;
+    }) + '</select>';
+
+  h += '<div class="lbl mb8 mt8">Conversation assumptions</div><div class="grid2">';
+  h += '<div><div class="lbl mb8">Call length (min)</div><input class="fld" type="number" step="0.1" id="scCallMin" value="' + c.callMin + '" data-do="stackField"></div>';
+  h += '<div><div class="lbl mb8">Agent speech share</div><input class="fld" type="number" step="0.05" min="0.05" max="0.95" id="scShare" value="' + c.agentShare + '" data-do="stackField"></div>';
+  h += '<div><div class="lbl mb8">Turns / min</div><input class="fld" type="number" id="scTurns" value="' + c.turnsPerMin + '" data-do="stackField"></div>';
+  h += '<div><div class="lbl mb8">Words / min</div><input class="fld" type="number" id="scWpm" value="' + c.wordsPerMin + '" data-do="stackField"></div>';
+  h += '<div><div class="lbl mb8">LLM input tok / turn</div><input class="fld" type="number" id="scInTok" value="' + c.inTok + '" data-do="stackField"></div>';
+  h += '<div><div class="lbl mb8">LLM output tok / turn</div><input class="fld" type="number" id="scOutTok" value="' + c.outTok + '" data-do="stackField"></div>';
+  h += '<div><div class="lbl mb8">Cache hit rate</div><input class="fld" type="number" step="0.05" min="0" max="0.95" id="scCache" value="' + c.cacheHit + '" data-do="stackField"></div>';
+  h += '<div><div class="lbl mb8">Monthly connected calls</div><input class="fld" type="number" id="scMonthly" value="' + c.monthlyCalls + '" data-do="stackField"></div>';
+  h += '<div><div class="lbl mb8">USD → INR FX</div><input class="fld" type="number" id="scFx" value="' + c.usdInr + '" data-do="stackField"></div>';
+  h += '<div><div class="lbl mb8">Telephony USD / min</div><input class="fld" type="number" step="0.001" id="scTel" value="' + c.telUsdPerMin + '" data-do="stackField"></div>';
+  h += '</div>';
+  h += '<label class="row gap8 mt16" style="font-size:13px"><input type="checkbox" id="scTelOn" data-do="stackField"' + (c.includeTel?" checked":"") + '> Include telephony in COGS</label>';
+  h += '<div class="row gap8 wrap mt16">';
+  h += '<button type="button" class="btn sm" data-do="stackPreset" data-v="india">India default</button>';
+  h += '<button type="button" class="btn sm" data-do="stackPreset" data-v="cheap">Cost saver</button>';
+  h += '<button type="button" class="btn sm" data-do="stackPreset" data-v="quality">Quality</button>';
+  h += '<button type="button" class="btn sm ghost" data-do="stackCopy">Copy breakdown</button>';
+  h += '</div></div>';
+  h += '<div class="calc-sticky" data-stack-sticky>' + stackCostResultHtml(r) + '</div></div>';
+
+  /* margin vs commercial estimate if calc present */
+  var commercial = quoteEngine(ensureCalc());
+  var cogsMonthlyInr = r.monthlyInr;
+  var sell = commercial.mrr || 0;
+  var gap = sell - cogsMonthlyInr;
+  h += '<div class="card pad mt16"><div class="spread mb8"><b>Vs commercial estimate</b><span class="pill">Ops</span></div>' +
+    '<p class="mut" style="font-size:13px;margin:0 0 12px">Uses current Quote calculator inputs for sell-side MRR vs this stack COGS at the same monthly call volume when possible.</p>' +
+    '<div class="ops-quote-hero">' +
+    '<div class="m"><div class="k">Sell MRR (est.)</div><div class="v">' + inr(sell) + '</div></div>' +
+    '<div class="m"><div class="k">Stack COGS / mo</div><div class="v">' + inr(cogsMonthlyInr) + '</div></div>' +
+    '<div class="m"><div class="k">Rough gap</div><div class="v">' + inr(gap) + '</div></div></div>' +
+    '<p class="roi-cap">Align volumes: set Stack monthly calls near the commercial calculator volume for a fairer gap. Taxes, commitments, and negotiated rates excluded.</p></div>';
+  return h;
+}
+
 /* ===== v7.js ===== */
 /* ============================================================
    OPS CONSOLE — super admin
@@ -6900,6 +7140,7 @@ var OPS_NAV_WORK = [
 ];
 var OPS_NAV_SYS = [
   ["platform","Platform",I.gear],
+  ["stackcosts","Stack costs",I.camp],
   ["prompts","Prompts",I.blocks],
   ["testing","Testing",I.play],
   ["usage","Usage",I.camp],
@@ -7030,7 +7271,7 @@ function viewAdminShell(){
     '<div class="faint" style="font-size:11px">' + esc(OPS.operator.role) + '</div></span></button>';
   h += '</div></aside>';
 
-  var wide = S.aroute === "tenants" || S.aroute === "usage" || S.aroute === "requests" || S.aroute === "quotes" || S.aroute === "overview" || S.aroute === "inbox";
+  var wide = S.aroute === "tenants" || S.aroute === "usage" || S.aroute === "requests" || S.aroute === "quotes" || S.aroute === "stackcosts" || S.aroute === "overview" || S.aroute === "inbox";
   h += '<div class="main"><div class="top">' + adminCrumbs() + '<span class="grow"></span>' +
     '<span class="ops-badge" title="Open work">' + num(inbox) + ' open</span>' +
     '<button class="btn sm" data-do="ago" data-v="inbox">Inbox</button></div>';
@@ -7039,6 +7280,7 @@ function viewAdminShell(){
   else if(S.aroute === "inbox") h += viewOpsOverview();
   else if(S.aroute === "requests") h += viewOpsRequests();
   else if(S.aroute === "quotes") h += viewOpsQuotes();
+  else if(S.aroute === "stackcosts") h += viewOpsStackCosts();
   else if(S.aroute === "tenants")  h += viewOpsTenants();
   else if(S.aroute === "platform") h += viewOpsPlatform();
   else if(S.aroute === "prompts")  h += viewOpsPrompts();
@@ -8363,6 +8605,9 @@ document.addEventListener("change", function(e){
   if(t.tagName === "INPUT" && t.getAttribute("data-do") === "calcField"){
     act("calcField", t.value, t);
   }
+  if(t.getAttribute("data-do") === "stackField"){
+    act("stackField", t.type === "checkbox" ? (t.checked ? "1" : "0") : t.value, t);
+  }
   if(t.tagName === "INPUT" && t.type === "file" && (t.getAttribute("data-do") === "upsheet" || t.getAttribute("data-do") === "mcfile")){
     act(t.getAttribute("data-do"), t.getAttribute("data-v") || t.value, t);
   }
@@ -8373,6 +8618,9 @@ document.addEventListener("input", function(e){
   var d = t.getAttribute("data-do");
   if(d === "calcSlide" || d === "calcField"){
     act(d, t.value, t);
+  }
+  if(d === "stackField" && t.type !== "checkbox"){
+    act("stackField", t.value, t);
   }
 });
 document.addEventListener("keydown", function(e){
@@ -9153,6 +9401,44 @@ function act(d, v, el){
     toast("Quote edits saved."); render(); return;
   }
   if(d === "sendQuote"){ sendOpsQuote(v); return; }
+  if(d === "stackField"){
+    syncStackCostFromDom();
+    if(!patchStackCost()) render();
+    return;
+  }
+  if(d === "stackPreset"){
+    var sc = ensureStackCost();
+    if(v === "india"){
+      sc.sttId = "sarvam_saaras_v3"; sc.llmId = "openai_gpt_5_6_luna"; sc.ttsId = "sarvam_bulbul_v3";
+      sc.usdInr = 84; sc.telUsdPerMin = 0.01; sc.includeTel = true;
+    } else if(v === "cheap"){
+      sc.sttId = "assemblyai_universal_streaming"; sc.llmId = "deepseek_v4_flash"; sc.ttsId = "deepgram_aura_1_payg";
+      sc.cacheHit = 0.4; sc.includeTel = true;
+    } else if(v === "quality"){
+      sc.sttId = "deepgram_flux_multilingual"; sc.llmId = "openai_gpt_5_6_terra"; sc.ttsId = "elevenlabs_flash_v2_5";
+      sc.cacheHit = 0.2; sc.includeTel = true;
+    }
+    render(); return;
+  }
+  if(d === "stackCopy"){
+    syncStackCostFromDom();
+    var br = internalCostEngine(ensureStackCost());
+    var text = [
+      "Voxlix internal stack COGS",
+      "Source: " + br.source + " · verified " + br.verifiedAt,
+      "STT: " + ((br.stt&&br.stt.name)||"—") + " = " + usd(br.sttUsd) + "/call",
+      "LLM: " + ((br.llm&&br.llm.name)||"—") + " = " + usd(br.llmUsd) + "/call",
+      "TTS: " + ((br.tts&&br.tts.name)||"—") + " = " + usd(br.ttsUsd) + "/call",
+      "Tel: " + usd(br.telUsd) + "/call",
+      "Per call: " + usd(br.perCallUsd) + " · " + inr(br.perCallInr),
+      "Per min: " + usd(br.perMinUsd),
+      "Monthly (" + br.monthly + "): " + usd(br.monthlyUsd) + " · " + inr(br.monthlyInr)
+    ].join("\n");
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(function(){ toast("Breakdown copied.", "ok"); }).catch(function(){ toast(text); });
+    } else toast(text);
+    return;
+  }
 
   /* ---------- home ---------- */
   if(d === "ask"){ doAsk(); return; }
