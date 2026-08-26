@@ -1717,6 +1717,7 @@ html[data-mode="admin"] .top .ops-badge{max-width:min(220px,40vw); overflow:hidd
 .calc-opt .d{font-size:12.5px; color:var(--mut); margin-top:2px;}
 .calc-range{display:grid; gap:6px; margin-bottom:14px;}
 .calc-range input[type=range]{width:100%; accent-color:var(--acc);}
+.calc-range input[type=range]:disabled,.calc-range .fld:disabled,#calcCli:disabled,#calcSeries:disabled{opacity:.45; cursor:not-allowed;}
 .calc-range .spread .mono{font-variant-numeric:tabular-nums;}
 .calc-addons{display:flex; flex-wrap:wrap; gap:8px;}
 .calc-addons .btn.sm{border-radius:999px;}
@@ -5302,12 +5303,51 @@ var PLAN_DEF = {
   ult_ent:{ id:"ult_ent", label:"Ultimate Enterprise", fee:34999, included:40000, overageInr:5, seatFee:7999, defaultSeats:5, usage:"committed", minFloor:40000, supportInr:40000, feeFloor:29999 }
 };
 var PLAN_BASE = { trial:0, pro:14999, ultimate:34999, pro_ent:0, ult_ent:34999, starter:14999, growth:14999, scale:34999, enterprise:0 };
-var SERIES_RATE = { "140":0.045, "1600":0.055, "1601":0.07 }; /* INR per talk-second approx */
+var SERIES_RATE = { "140":0.045, "1600":0.055, "1601":0.07 }; /* list INR per talk-second (reference) */
 var MARGIN_FLOORS = { usagePct:45, entPct:35, proIncludedPct:0 };
+/* Commercial blended COGS (~₹2.80/min all-in per 31-cogs) — quote margins stay realistic; Stack costs = list rates */
+var COGS_TEL_INR_PER_MIN = { "140":0.85, "1600":1.00, "1601":1.15, default:1.00 };
+var COGS_AI_INR_PER_MIN = 1.65;
 var INFRA_INR_PER_MIN = 0.15;
 var COMPLIANCE_INR_PER_MIN = 0.03;
 var ENG_INR_PER_MIN = 0.08;
 var GST_FRICTION = 0.02;
+var CONNECT_RATE = { collections:0.38, delivery:0.45, appointments:0.42, leads:0.35, b2b:0.40, default:0.40 };
+/* Realistic Ops calculator bounds per plan */
+var CALC_BOUNDS = {
+  trial:{ fixed:true, volume:280, talkSecs:90, clis:2, volMin:280, volMax:280, talkMin:90, talkMax:90, cliMin:2, cliMax:2, seatsMin:1, seatsMax:1 },
+  pro:{ fixed:false, volume:5000, talkSecs:90, clis:4, volMin:500, volMax:40000, talkMin:45, talkMax:180, cliMin:1, cliMax:25, seatsMin:0, seatsMax:0 },
+  ultimate:{ fixed:false, volume:8000, talkSecs:90, clis:8, volMin:1000, volMax:80000, talkMin:45, talkMax:180, cliMin:1, cliMax:100, seatsMin:0, seatsMax:0 },
+  pro_ent:{ fixed:false, volume:28000, talkSecs:90, clis:20, volMin:8000, volMax:150000, talkMin:45, talkMax:180, cliMin:5, cliMax:200, seatsMin:5, seatsMax:40 },
+  ult_ent:{ fixed:false, volume:28000, talkSecs:90, clis:40, volMin:8000, volMax:200000, talkMin:45, talkMax:180, cliMin:5, cliMax:400, seatsMin:5, seatsMax:80 }
+};
+
+function calcBounds(planTier){
+  return CALC_BOUNDS[normalizePlan(planTier)] || CALC_BOUNDS.pro;
+}
+function clampCalcInputs(c){
+  if(!c) return c;
+  c.planTier = normalizePlan(c.planTier || "pro");
+  var b = calcBounds(c.planTier);
+  if(b.fixed){
+    c.volume = b.volume;
+    c.talkSecs = b.talkSecs;
+    c.clis = b.clis;
+    c.seats = b.seatsMin || 1;
+    c.addons = [];
+  } else {
+    c.volume = Math.min(b.volMax, Math.max(b.volMin, +c.volume || b.volume));
+    c.talkSecs = Math.min(b.talkMax, Math.max(b.talkMin, +c.talkSecs || b.talkSecs));
+    c.clis = Math.min(b.cliMax, Math.max(b.cliMin, +c.clis || b.clis));
+    if(c.planTier === "pro_ent" || c.planTier === "ult_ent"){
+      c.seats = Math.min(b.seatsMax, Math.max(b.seatsMin, +c.seats || b.seatsMin));
+    } else {
+      c.seats = 0;
+    }
+  }
+  if(!c.series || !SERIES_RATE[c.series]) c.series = "1601";
+  return c;
+}
 
 function normalizePlan(id){
   var map = { starter:"pro", growth:"pro", scale:"ultimate", enterprise:"pro_ent", solo:"pro", team:"pro" };
@@ -5536,21 +5576,43 @@ function estimateRoiToday(){
 
 function quoteEngine(input){
   input = input || {};
+  var planTier = normalizePlan(input.planTier || "pro");
+  var bounds = calcBounds(planTier);
   var volume = Math.max(0, +input.volume || 0);
   var talkSecs = Math.max(15, +input.talkSecs || 90);
   var clis = Math.max(1, +input.clis || 1);
   var series = input.series || "1601";
-  var planTier = normalizePlan(input.planTier || "pro");
   var meta = planMeta(planTier);
   var addons = input.addons || [];
   var vertical = input.vertical || "b2b";
   var seats = Math.max(meta.defaultSeats || 0, +input.seats || meta.defaultSeats || 0);
 
+  /* Trial is a fixed freemium pack — ignore free-form slider/addon inputs */
+  if(bounds.fixed || planTier === "trial"){
+    volume = bounds.volume;
+    talkSecs = bounds.talkSecs;
+    clis = bounds.clis;
+    seats = bounds.seatsMin || 1;
+    addons = [];
+    series = "1601";
+  } else {
+    volume = Math.min(bounds.volMax, Math.max(bounds.volMin, volume || bounds.volume));
+    talkSecs = Math.min(bounds.talkMax, Math.max(bounds.talkMin, talkSecs));
+    clis = Math.min(bounds.cliMax, Math.max(bounds.cliMin, clis));
+    if(planTier === "pro_ent" || planTier === "ult_ent"){
+      seats = Math.min(bounds.seatsMax, Math.max(bounds.seatsMin, seats || bounds.seatsMin));
+    } else {
+      seats = 0;
+    }
+  }
+
   var planFee = meta.fee || 0;
   var seatFee = Math.round((meta.seatFee || 0) * seats);
-  var perSec = SERIES_RATE[series] || SERIES_RATE["1601"];
   var minutes = Math.round(volume * talkSecs / 60);
-  var telephonyCogs = Math.round(volume * talkSecs * perSec);
+  /* Cap trial minutes at included pack */
+  if(planTier === "trial") minutes = Math.min(meta.included || 500, minutes);
+  var telPerMin = COGS_TEL_INR_PER_MIN[series] != null ? COGS_TEL_INR_PER_MIN[series] : COGS_TEL_INR_PER_MIN.default;
+  var telephonyCogs = Math.round(minutes * telPerMin);
 
   var usageFee = 0;
   var usageLabel = "Usage";
@@ -5566,56 +5628,49 @@ function quoteEngine(input){
     var commitMin = Math.max(minutes, meta.minFloor || meta.included || 0);
     usageFee = Math.round(commitMin * (meta.overageInr || 0));
     usageLabel = "Committed · " + commitMin + " min @ ₹" + meta.overageInr;
+  } else if(meta.usage === "none"){
+    usageFee = 0;
+    usageLabel = "Included · " + minutes + " / " + (meta.included || 500) + " trial min";
   }
 
   var addonRows = [];
   var addonSum = 0;
   var includedRows = [];
-  addons.forEach(function(id){
-    var ad = catalogById(id);
-    if(!ad) return;
-    if(addonIncludedIn(ad, planTier)){
-      includedRows.push({ id:id, name:ad.name, amount:0 });
-      return;
-    }
-    var p = ad.priceInr || 0;
-    addonSum += p;
-    addonRows.push({ id:id, name:ad.name, amount:p });
-  });
-  /* Auto-credit included SKUs as ₹0 line visibility when not toggled */
-  (OPS.addons || []).forEach(function(ad){
-    if(!isCustomerAddon(ad)) return;
-    if(!addonIncludedIn(ad, planTier)) return;
-    if(addons.indexOf(ad.id) >= 0) return;
-    if(includedRows.some(function(r){ return r.id === ad.id; })) return;
-    includedRows.push({ id:ad.id, name:ad.name, amount:0 });
-  });
+  if(planTier !== "trial"){
+    addons.forEach(function(id){
+      var ad = catalogById(id);
+      if(!ad) return;
+      if(addonIncludedIn(ad, planTier)){
+        includedRows.push({ id:id, name:ad.name, amount:0 });
+        return;
+      }
+      var p = ad.priceInr || 0;
+      addonSum += p;
+      addonRows.push({ id:id, name:ad.name, amount:p });
+    });
+    (OPS.addons || []).forEach(function(ad){
+      if(!isCustomerAddon(ad)) return;
+      if(!addonIncludedIn(ad, planTier)) return;
+      if(addons.indexOf(ad.id) >= 0) return;
+      if(includedRows.some(function(r){ return r.id === ad.id; })) return;
+      includedRows.push({ id:ad.id, name:ad.name, amount:0 });
+    });
+  }
 
   var mrr = planFee + seatFee + addonSum + usageFee;
   var setup = planTier === "trial" ? 0 : 15000;
   var year1 = mrr * 12 + setup;
   var vpc = ROI_VALUE[vertical] || ROI_VALUE.default;
-  var connectRate = 0.42;
+  var connectRate = CONNECT_RATE[vertical] || CONNECT_RATE.default;
   var expectedRevenue = Math.round(volume * connectRate * vpc);
   var customerValueGap = expectedRevenue - mrr;
 
-  /* Variable COGS: telephony + AI (stack, no tel/infra) + infra */
-  var stack = null;
-  try {
-    var scIn = ensureStackCost();
-    stack = internalCostEngine({
-      sttId:scIn.sttId, llmId:scIn.llmId, ttsId:scIn.ttsId,
-      callMin: talkSecs / 60, agentShare:scIn.agentShare, turnsPerMin:scIn.turnsPerMin,
-      wordsPerMin:scIn.wordsPerMin, inTok:scIn.inTok, outTok:scIn.outTok, cacheHit:scIn.cacheHit,
-      monthlyCalls: volume, usdInr:scIn.usdInr, telUsdPerMin:0, includeTel:false,
-      useIndiaTel:false, infraInrPerMin:0, includeEffort:false, skipSell:true
-    });
-  } catch(e){ stack = null; }
-  var aiCogs = stack ? Math.round(stack.monthlyInr) : Math.round(minutes * 1.8);
+  /* Commercial blended COGS (~₹2.8/min all-in target) — Stack costs keeps list-rate detail */
+  var aiCogs = Math.round(minutes * COGS_AI_INR_PER_MIN);
   var infraCogs = Math.round(minutes * INFRA_INR_PER_MIN);
   var variableCogs = telephonyCogs + aiCogs + infraCogs;
   var grossMargin = mrr - variableCogs;
-  var marginPct = mrr > 0 ? Math.round(1000 * grossMargin / mrr) / 10 : 0;
+  var marginPct = mrr > 0 ? Math.round(1000 * grossMargin / mrr) / 10 : null;
 
   var opexSupport = meta.supportInr || 0;
   var opexCompliance = Math.round(minutes * COMPLIANCE_INR_PER_MIN);
@@ -5623,40 +5678,54 @@ function quoteEngine(input){
   var opexFriction = Math.round(mrr * GST_FRICTION);
   var opexTotal = opexSupport + opexCompliance + opexEng + opexFriction;
   var contribution = grossMargin - opexTotal;
-  var contributionPct = mrr > 0 ? Math.round(1000 * contribution / mrr) / 10 : 0;
+  var contributionPct = mrr > 0 ? Math.round(1000 * contribution / mrr) / 10 : null;
 
   var lineItems = [];
-  if(planFee) lineItems.push({ label:"Plan · " + meta.label, amount:planFee });
-  if(seatFee) lineItems.push({ label:"Seats · " + seats + " × " + inr(meta.seatFee), amount:seatFee });
-  if(usageFee) lineItems.push({ label:usageLabel, amount:usageFee });
-  addonRows.forEach(function(r){ lineItems.push({ label:r.name, amount:r.amount }); });
-  includedRows.slice(0, 6).forEach(function(r){ lineItems.push({ label:r.name + " · In plan", amount:0 }); });
-  if(setup) lineItems.push({ label:"Setup (one-time)", amount:setup });
+  if(planTier === "trial"){
+    lineItems.push({ label:"Free trial · " + (meta.included || 500) + " min pack", amount:0 });
+    lineItems.push({ label:usageLabel, amount:0 });
+  } else {
+    if(planFee) lineItems.push({ label:"Plan · " + meta.label, amount:planFee });
+    if(seatFee) lineItems.push({ label:"Seats · " + seats + " × " + inr(meta.seatFee), amount:seatFee });
+    if(usageFee) lineItems.push({ label:usageLabel, amount:usageFee });
+    addonRows.forEach(function(r){ lineItems.push({ label:r.name, amount:r.amount }); });
+    includedRows.slice(0, 6).forEach(function(r){ lineItems.push({ label:r.name + " · In plan", amount:0 }); });
+    if(setup) lineItems.push({ label:"Setup (one-time)", amount:setup });
+  }
 
   var floor = marginFloorFor(planTier, minutes, meta);
-  var floorBreached = marginPct < floor.minPct || (meta.feeFloor && planFee && (planFee - (input.discount||0)) < meta.feeFloor && planTier === "pro");
+  var floorBreached = planTier !== "trial" && marginPct != null && (marginPct < floor.minPct || (meta.feeFloor && planFee && (planFee - (input.discount||0)) < meta.feeFloor && planTier === "pro"));
 
   return {
     addons:addonRows, includedAddons:includedRows, telephony:telephonyCogs, minutes:minutes, mrr:mrr, setup:setup,
     year1:year1, expectedRevenue:expectedRevenue, margin:customerValueGap, lineItems:lineItems,
     planFee:planFee, seatFee:seatFee, seats:seats, usageFee:usageFee, addonSum:addonSum,
     volume:volume, talkSecs:talkSecs, clis:clis, series:series,
-    planTier:planTier, planLabel:meta.label, vertical:vertical,
+    planTier:planTier, planLabel:meta.label, vertical:vertical, fixed:!!bounds.fixed,
     cogs:{ telephony:telephonyCogs, ai:aiCogs, infra:infraCogs, variable:variableCogs,
-      support:opexSupport, compliance:opexCompliance, eng:opexEng, friction:opexFriction, opex:opexTotal },
+      support:opexSupport, compliance:opexCompliance, eng:opexEng, friction:opexFriction, opex:opexTotal,
+      aiPerMin:COGS_AI_INR_PER_MIN, blendPerMin: minutes > 0 ? Math.round(10 * variableCogs / minutes) / 10 : 0 },
     grossMargin:grossMargin, marginPct:marginPct, contribution:contribution, contributionPct:contributionPct,
     floor:floor, floorBreached:!!floorBreached
   };
 }
 function marginFloorFor(planTier, minutes, meta){
   meta = meta || planMeta(planTier);
+  if(planTier === "trial" || meta.usage === "none") return { minPct:null, reason:"Trial is acquisition — no commercial GM floor" };
   if(meta.usage === "committed") return { minPct:MARGIN_FLOORS.entPct, reason:"Ent committed ≥35%" };
-  if(meta.usage === "overage" && minutes <= (meta.included||0)) return { minPct:MARGIN_FLOORS.proIncludedPct, reason:"Pro included may be thin (≥0%)" };
+  if(meta.usage === "overage"){
+    if(minutes <= (meta.included || 0)) return { minPct:MARGIN_FLOORS.proIncludedPct, reason:"Pro included may be thin (≥0%)" };
+    /* Overage line is ≥45% at list ₹6 vs ~₹2.8 COGS; account GM can stay thin until volume grows */
+    return { minPct:MARGIN_FLOORS.proIncludedPct, reason:"Pro overage line ≥45% at list; account GM floor ≥0%" };
+  }
   return { minPct:MARGIN_FLOORS.usagePct, reason:"Usage / overage ≥45%" };
 }
 function quoteDiscountBreaches(est, discount){
   discount = Math.max(0, +discount || 0);
   if(!est) return { ok:true };
+  if(est.planTier === "trial" || (est.floor && est.floor.minPct == null)){
+    return { ok:true, net:0, gm:est.grossMargin || 0, pct:null, reasons:[], floor:est.floor };
+  }
   var net = Math.max(0, (est.mrr || 0) - discount);
   var cogs = (est.cogs && est.cogs.variable) || 0;
   var gm = net - cogs;
@@ -5665,24 +5734,24 @@ function quoteDiscountBreaches(est, discount){
   var meta = planMeta(est.planTier);
   var feeNet = Math.max(0, (est.planFee || 0) - Math.min(discount, est.planFee || 0));
   var reasons = [];
-  if(pct + 1e-6 < floor.minPct) reasons.push("GM " + (Math.round(pct*10)/10) + "% < floor " + floor.minPct + "% (" + floor.reason + ")");
+  if(floor.minPct != null && pct + 1e-6 < floor.minPct) reasons.push("GM " + (Math.round(pct*10)/10) + "% < floor " + floor.minPct + "% (" + floor.reason + ")");
   if(meta.feeFloor && est.planTier === "pro" && feeNet < meta.feeFloor && discount > 0)
     reasons.push("Pro fee below ₹" + meta.feeFloor.toLocaleString("en-IN") + " needs Ent motion");
   return { ok:!reasons.length, net:net, gm:gm, pct:Math.round(pct*10)/10, reasons:reasons, floor:floor };
 }
 
 function ensureCalc(){
-  if(!S.calc) S.calc = { mode:"manual", step:0, answers:{}, volume:10000, talkSecs:90, clis:2, series:"1601", planTier:"pro", vertical:"b2b", addons:[], contact:"", seats:5 };
+  if(!S.calc) S.calc = { mode:"manual", step:0, answers:{}, volume:5000, talkSecs:90, clis:4, series:"1601", planTier:"pro", vertical:"b2b", addons:[], contact:"", seats:5 };
   S.calc.planTier = normalizePlan(S.calc.planTier);
-  return S.calc;
+  return clampCalcInputs(S.calc);
 }
 
 function guidedApplyAnswers(c){
   var a = c.answers || {};
-  if(a.volume === "lt1"){ c.volume = 800; c.planTier = "pro"; }
-  else if(a.volume === "1to10"){ c.volume = 5000; c.planTier = "pro"; }
-  else if(a.volume === "10to50"){ c.volume = 25000; c.planTier = "pro"; c.clis = 4; }
-  else if(a.volume === "gt50"){ c.volume = 80000; c.planTier = "ultimate"; c.clis = 8; }
+  if(a.volume === "lt1"){ c.volume = 800; c.planTier = "pro"; c.clis = 2; }
+  else if(a.volume === "1to10"){ c.volume = 5000; c.planTier = "pro"; c.clis = 4; }
+  else if(a.volume === "10to50"){ c.volume = 25000; c.planTier = "ultimate"; c.clis = 10; }
+  else if(a.volume === "gt50"){ c.volume = 80000; c.planTier = "pro_ent"; c.clis = 25; c.seats = 8; }
   if(a.vertical) c.vertical = a.vertical;
   if(a.channels === "wa"){ if(c.addons.indexOf("addon_whatsapp") < 0) c.addons.push("addon_whatsapp"); }
   if(a.compliance === "yes"){ if(c.addons.indexOf("addon_compliance") < 0) c.addons.push("addon_compliance"); }
@@ -5692,6 +5761,7 @@ function guidedApplyAnswers(c){
   else if(a.talk === "med") c.talkSecs = 90;
   else if(a.talk === "long") c.talkSecs = 150;
   c.planTier = normalizePlan(c.planTier);
+  clampCalcInputs(c);
 }
 
 var CALC_GUIDED = [
@@ -5712,20 +5782,34 @@ var CALC_GUIDED = [
 ];
 
 function calcEstimateHtml(est){
-  var h = '<div class="lbl">Estimate preview · ' + esc(est.planLabel || planLabel(est.planTier)) + '</div>' +
-    '<div class="calc-live" data-calc="mrr">' + inr(est.mrr) + '<span class="unit">/mo</span></div>' +
-    '<div class="calc-cap">Not a binding quote. Gross margin uses AI + tel + infra COGS.</div>' +
-    '<div class="summ mt16" style="border:0;padding:0" data-calc="lines">';
+  var isTrial = est.planTier === "trial" || est.fixed;
+  var h = '<div class="lbl">Estimate preview · ' + esc(est.planLabel || planLabel(est.planTier)) + '</div>';
+  if(isTrial){
+    h += '<div class="calc-live" data-calc="mrr">₹0<span class="unit">/mo</span></div>' +
+      '<div class="calc-cap">Fixed freemium pack — ' + num(est.minutes) + ' talk min · acquisition only (no commercial GM %).</div>';
+  } else {
+    h += '<div class="calc-live" data-calc="mrr">' + inr(est.mrr) + '<span class="unit">/mo</span></div>' +
+      '<div class="calc-cap">Not a binding quote. COGS uses blended commercial rates (~₹' +
+      ((est.cogs && est.cogs.blendPerMin) || "2.8") + '/min). Stack costs stays list-rate detail.</div>';
+  }
+  h += '<div class="summ mt16" style="border:0;padding:0" data-calc="lines">';
   est.lineItems.forEach(function(li){
     h += '<div class="kv"><span class="k">' + esc(li.label) + '</span><span class="v">' + (li.amount ? inr(li.amount) : "Included") + '</span></div>';
   });
+  h += '<div class="kv"><span class="k">Talk minutes</span><span class="v">' + num(est.minutes) + '</span></div>';
   h += '<div class="kv"><span class="k">Expected connected value</span><span class="v" data-calc="rev">' + inr(est.expectedRevenue) + '</span></div>';
-  h += '<div class="kv"><span class="k">Variable COGS</span><span class="v">' + inr(est.cogs && est.cogs.variable) + '</span></div>';
-  h += '<div class="kv"><span class="k">Gross margin</span><span class="v" data-calc="margin">' + inr(est.grossMargin) + ' · ' + (est.marginPct != null ? est.marginPct + "%" : "—") + '</span></div>';
-  h += '<div class="kv"><span class="k">After OpEx</span><span class="v">' + inr(est.contribution) + ' · ' + (est.contributionPct != null ? est.contributionPct + "%" : "—") + '</span></div>';
-  h += '<div class="kv"><span class="k">Year-1 with setup</span><span class="v">' + inr(est.year1) + '</span></div>';
+  h += '<div class="kv"><span class="k">Variable COGS</span><span class="v">' + inr(est.cogs && est.cogs.variable) +
+    (est.cogs && est.cogs.blendPerMin ? ' · ₹' + est.cogs.blendPerMin + '/min' : '') + '</span></div>';
+  if(isTrial){
+    h += '<div class="kv"><span class="k">Gross margin</span><span class="v" data-calc="margin">n/a · freemium</span></div>';
+  } else {
+    h += '<div class="kv"><span class="k">Gross margin</span><span class="v" data-calc="margin">' + inr(est.grossMargin) + ' · ' + (est.marginPct != null ? est.marginPct + "%" : "—") + '</span></div>';
+    h += '<div class="kv"><span class="k">After OpEx</span><span class="v">' + inr(est.contribution) + ' · ' + (est.contributionPct != null ? est.contributionPct + "%" : "—") + '</span></div>';
+    h += '<div class="kv"><span class="k">Year-1 with setup</span><span class="v">' + inr(est.year1) + '</span></div>';
+  }
   h += '</div>';
   if(est.floor) h += '<p class="faint mt12" style="font-size:12px;margin:0">Floor: ' + esc(est.floor.reason) + '</p>';
+  if(est.floorBreached) h += '<p class="faint mt8" style="font-size:12px;margin:0;color:var(--bad,#b42318)">Below margin floor — review discount / plan.</p>';
   return h;
 }
 
@@ -5743,18 +5827,21 @@ function patchCalcEstimate(){
 
 function syncCalcFromDom(){
   var c = ensureCalc();
+  var b = calcBounds(c.planTier);
+  if(b.fixed){ clampCalcInputs(c); return; }
   var vol = document.getElementById("calcVol");
   var talk = document.getElementById("calcTalk");
   var cli = document.getElementById("calcCli");
-  if(vol) c.volume = Math.max(0, parseInt(vol.value, 10) || 0);
-  if(talk) c.talkSecs = Math.max(15, parseInt(talk.value, 10) || 90);
-  if(cli) c.clis = Math.max(1, parseInt(cli.value, 10) || 1);
+  if(vol) c.volume = parseInt(vol.value, 10) || c.volume;
+  if(talk) c.talkSecs = parseInt(talk.value, 10) || c.talkSecs;
+  if(cli) c.clis = parseInt(cli.value, 10) || c.clis;
   var contact = document.getElementById("calcContact");
   if(contact) c.contact = contact.value;
   var seats = document.getElementById("calcSeats");
-  if(seats) c.seats = Math.max(5, parseInt(seats.value, 10) || 5);
+  if(seats) c.seats = parseInt(seats.value, 10) || c.seats;
   var planEl = document.querySelector('[data-do="calcField"][data-v="planTier"]');
   if(planEl) c.planTier = normalizePlan(planEl.value);
+  clampCalcInputs(c);
 }
 
 function viewCostCalc(opts){
@@ -5764,8 +5851,11 @@ function viewCostCalc(opts){
     return '<div class="note">' + I.shield + '<span>The cost calculator is <b>Ops-only</b>. Customers see fixed plan and add-on prices, then contact the team for extensive usage.</span></div>';
   }
   var c = ensureCalc();
+  var b = calcBounds(c.planTier);
+  var locked = !!b.fixed;
+  var dis = locked ? " disabled" : "";
   var h = '<div class="calc-wrap">';
-  h += '<div class="note mb16">' + I.info + '<span>Internal commercial estimator. Not shown to customers.</span></div>';
+  h += '<div class="note mb16">' + I.info + '<span>Internal commercial estimator. Not shown to customers. Sliders use realistic plan bounds; Free trial is a fixed pack.</span></div>';
   h += '<div class="calc-mode" role="tablist" aria-label="Calculator mode">' +
     '<button type="button" class="btn sm' + (c.mode==="guided"?" on":"") + '" data-do="calcMode" data-v="guided" role="tab" aria-selected="' + (c.mode==="guided") + '">Guided</button>' +
     '<button type="button" class="btn sm' + (c.mode==="manual"?" on":"") + '" data-do="calcMode" data-v="manual" role="tab" aria-selected="' + (c.mode==="manual") + '">Manual</button></div>';
@@ -5792,18 +5882,25 @@ function viewCostCalc(opts){
   }
 
   if(c.mode === "guided") guidedApplyAnswers(c);
+  clampCalcInputs(c);
+  b = calcBounds(c.planTier);
+  locked = !!b.fixed;
+  dis = locked ? " disabled" : "";
   var est = quoteEngine(c);
   h += '<div class="calc-layout"><div>';
   h += '<div class="card pad mb16">';
+  if(locked){
+    h += '<div class="note mb16">' + I.shield + '<span><b>Free trial</b> is a fixed freemium pack (≈' + num(b.volume) + ' calls · ' + b.talkSecs + 's talk · ' + b.clis + ' CLIs · ' + planMinsCap("trial") + ' min). Volume, talk, CLI, series, and add-ons are locked — switch plan to model paid margins.</span></div>';
+  }
   h += '<div class="calc-range"><div class="spread"><span class="lbl">Calls / month</span><span class="mono" data-calc-vol-label>' + num(c.volume) + '</span></div>' +
-    '<input type="range" min="200" max="100000" step="200" value="' + c.volume + '" data-do="calcSlide" data-v="volume" id="calcVolRange">' +
-    '<input class="fld" type="number" id="calcVol" min="0" value="' + c.volume + '" data-do="calcField" data-v="volume"></div>';
+    '<input type="range" min="' + b.volMin + '" max="' + b.volMax + '" step="' + (locked ? 1 : 100) + '" value="' + c.volume + '" data-do="calcSlide" data-v="volume" id="calcVolRange"' + dis + '>' +
+    '<input class="fld" type="number" id="calcVol" min="' + b.volMin + '" max="' + b.volMax + '" value="' + c.volume + '" data-do="calcField" data-v="volume"' + dis + '></div>';
   h += '<div class="calc-range"><div class="spread"><span class="lbl">Avg talk seconds</span><span class="mono" data-calc-talk-label>' + num(c.talkSecs) + 's</span></div>' +
-    '<input type="range" min="30" max="240" step="5" value="' + c.talkSecs + '" data-do="calcSlide" data-v="talkSecs" id="calcTalkRange">' +
-    '<input class="fld" type="number" id="calcTalk" min="15" value="' + c.talkSecs + '" data-do="calcField" data-v="talkSecs"></div>';
+    '<input type="range" min="' + b.talkMin + '" max="' + b.talkMax + '" step="5" value="' + c.talkSecs + '" data-do="calcSlide" data-v="talkSecs" id="calcTalkRange"' + dis + '>' +
+    '<input class="fld" type="number" id="calcTalk" min="' + b.talkMin + '" max="' + b.talkMax + '" value="' + c.talkSecs + '" data-do="calcField" data-v="talkSecs"' + dis + '></div>';
   h += '<div class="grid2">';
-  h += '<div><div class="lbl mb8">CLI count</div><input class="fld" type="number" id="calcCli" min="1" value="' + c.clis + '" data-do="calcField" data-v="clis"></div>';
-  h += '<div><div class="lbl mb8">Series</div><select class="fld" id="calcSeries" data-do="calcField" data-v="series">' +
+  h += '<div><div class="lbl mb8">CLI count</div><input class="fld" type="number" id="calcCli" min="' + b.cliMin + '" max="' + b.cliMax + '" value="' + c.clis + '" data-do="calcField" data-v="clis"' + dis + '></div>';
+  h += '<div><div class="lbl mb8">Series</div><select class="fld" id="calcSeries" data-do="calcField" data-v="series"' + dis + '>' +
     ["140","1600","1601"].map(function(s){ return '<option value="'+s+'"'+(c.series===s?" selected":"")+'>'+s+'</option>'; }).join("") +
     '</select></div>';
   h += '<div><div class="lbl mb8">Plan</div><select class="fld" data-do="calcField" data-v="planTier">' +
@@ -5812,25 +5909,30 @@ function viewCostCalc(opts){
     }).join("") +
     '</select></div>';
   if(normalizePlan(c.planTier) === "pro_ent" || normalizePlan(c.planTier) === "ult_ent"){
-    h += '<div><div class="lbl mb8">Seats</div><input class="fld" type="number" min="5" id="calcSeats" value="' + (c.seats || 5) + '" data-do="calcField" data-v="seats"></div>';
+    h += '<div><div class="lbl mb8">Seats (' + b.seatsMin + '–' + b.seatsMax + ')</div><input class="fld" type="number" min="' + b.seatsMin + '" max="' + b.seatsMax + '" id="calcSeats" value="' + (c.seats || b.seatsMin) + '" data-do="calcField" data-v="seats"></div>';
   }
-  h += '<div><div class="lbl mb8">Vertical</div><select class="fld" data-do="calcField" data-v="vertical">' +
+  h += '<div><div class="lbl mb8">Vertical</div><select class="fld" data-do="calcField" data-v="vertical"' + (locked ? "" : "") + '>' +
     [["collections","Collections"],["delivery","Delivery"],["appointments","Appointments"],["leads","Leads"],["b2b","B2B"]].map(function(p){
       return '<option value="'+p[0]+'"'+(c.vertical===p[0]?" selected":"")+'>'+p[1]+'</option>';
     }).join("") + '</select></div>';
   h += '</div>';
-  h += '<div class="lbl mb8 mt16">Add-ons</div><div class="calc-addons">';
-  (OPS.addons || []).forEach(function(ad){
-    if(!isCustomerAddon(ad)) return;
-    var incl = addonIncludedIn(ad, c.planTier);
-    var on = c.addons.indexOf(ad.id) >= 0;
-    if(incl){
-      h += '<button type="button" class="btn sm" disabled title="Included in ' + esc(planLabel(c.planTier)) + '">' + esc(ad.name) + ' · In plan</button>';
-    } else {
-      h += '<button type="button" class="btn sm' + (on?" pri":"") + '" data-do="calcToggleAd" data-v="' + ad.id + '" aria-pressed="' + on + '">' + esc(ad.name) + '</button>';
-    }
-  });
-  h += '</div></div>';
+  if(!locked){
+    h += '<div class="lbl mb8 mt16">Add-ons</div><div class="calc-addons">';
+    (OPS.addons || []).forEach(function(ad){
+      if(!isCustomerAddon(ad)) return;
+      var incl = addonIncludedIn(ad, c.planTier);
+      var on = c.addons.indexOf(ad.id) >= 0;
+      if(incl){
+        h += '<button type="button" class="btn sm" disabled title="Included in ' + esc(planLabel(c.planTier)) + '">' + esc(ad.name) + ' · In plan</button>';
+      } else {
+        h += '<button type="button" class="btn sm' + (on?" pri":"") + '" data-do="calcToggleAd" data-v="' + ad.id + '" aria-pressed="' + on + '">' + esc(ad.name) + '</button>';
+      }
+    });
+    h += '</div>';
+  } else {
+    h += '<p class="faint mt16" style="font-size:12px;margin:0">Add-ons are not sold on Free trial — upgrade to Pro+ to model attach.</p>';
+  }
+  h += '</div>';
 
   h += '<div class="card pad"><div class="lbl mb8">Contact for quote</div>' +
     '<input class="fld mb12" id="calcContact" type="email" autocomplete="email" placeholder="you@company.in" value="' + esc(c.contact || (DB.user && DB.user.email) || "") + '">' +
@@ -9951,23 +10053,35 @@ function act(d, v, el){
   if(d === "calcField"){
     var cF = ensureCalc();
     var field = el && el.getAttribute("data-v");
+    var bF = calcBounds(cF.planTier);
+    if(field === "planTier"){
+      cF.planTier = normalizePlan(v);
+      clampCalcInputs(cF);
+      render(); return;
+    }
+    if(bF.fixed && field !== "vertical" && field !== "contact"){
+      clampCalcInputs(cF);
+      if(!patchCalcEstimate()) render();
+      return;
+    }
     if(field === "volume" || field === "talkSecs" || field === "clis" || field === "seats"){
       var nF = parseInt(v, 10);
-      if(!isNaN(nF)){
-        if(field === "talkSecs") cF[field] = Math.max(15, nF);
-        else if(field === "clis") cF[field] = Math.max(1, nF);
-        else if(field === "seats") cF[field] = Math.max(5, nF);
-        else cF[field] = Math.max(0, nF);
-      }
+      if(!isNaN(nF)) cF[field] = nF;
+      clampCalcInputs(cF);
       if(field === "volume"){
         var rV = document.getElementById("calcVolRange"); if(rV) rV.value = String(cF.volume);
+        var iV2 = document.getElementById("calcVol"); if(iV2) iV2.value = String(cF.volume);
       }
       if(field === "talkSecs"){
         var rT = document.getElementById("calcTalkRange"); if(rT) rT.value = String(cF.talkSecs);
+        var iT2 = document.getElementById("calcTalk"); if(iT2) iT2.value = String(cF.talkSecs);
       }
-    } else if(field === "planTier"){
-      cF.planTier = normalizePlan(v);
-      render(); return;
+      if(field === "clis"){
+        var iC = document.getElementById("calcCli"); if(iC) iC.value = String(cF.clis);
+      }
+      if(field === "seats"){
+        var iS = document.getElementById("calcSeats"); if(iS) iS.value = String(cF.seats);
+      }
     } else if(field){
       cF[field] = v;
     }
@@ -9976,18 +10090,22 @@ function act(d, v, el){
   }
   if(d === "calcSlide"){
     var cS = ensureCalc();
+    var bS = calcBounds(cS.planTier);
+    if(bS.fixed){ clampCalcInputs(cS); patchCalcEstimate(); return; }
     var fS = el && el.getAttribute("data-v");
     var nS = parseInt(v, 10);
     if(fS && !isNaN(nS)){
       cS[fS] = nS;
-      if(fS === "volume"){ var iV = document.getElementById("calcVol"); if(iV) iV.value = String(nS); }
-      if(fS === "talkSecs"){ var iT = document.getElementById("calcTalk"); if(iT) iT.value = String(nS); }
+      clampCalcInputs(cS);
+      if(fS === "volume"){ var iV = document.getElementById("calcVol"); if(iV) iV.value = String(cS.volume); }
+      if(fS === "talkSecs"){ var iT = document.getElementById("calcTalk"); if(iT) iT.value = String(cS.talkSecs); }
     }
     patchCalcEstimate();
     return;
   }
   if(d === "calcToggleAd"){
     var cT = ensureCalc();
+    if(calcBounds(cT.planTier).fixed){ toast("Add-ons are not available on Free trial.", "warn"); return; }
     var ix = cT.addons.indexOf(v);
     if(ix >= 0) cT.addons.splice(ix, 1); else cT.addons.push(v);
     if(el){
