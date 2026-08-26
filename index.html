@@ -1477,6 +1477,20 @@ html[data-mode="admin"] .top .ops-badge{max-width:min(220px,40vw); overflow:hidd
 
 
 .side.ops .side-top{border-bottom:1px solid var(--line); padding-bottom:14px;}
+
+/* Auto QA + cost calculator */
+.aq-panel{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:16px 0;background:var(--panel)}
+.aq-issue{border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:10px}
+.aq-issue .sev{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.aq-issue .sev.high{color:#C5232D}.aq-issue .sev.med{color:#B45309}.aq-issue .sev.low{color:var(--mut)}
+.calc-wrap{max-width:720px}
+.calc-mode{display:flex;gap:8px;margin-bottom:16px}
+.calc-mode .btn.on{background:var(--ink);color:#fff}
+.calc-live{font-size:28px;font-weight:700;letter-spacing:-.02em}
+.calc-cap{font-size:12px;color:var(--mut);margin-top:4px}
+.roi-cap{font-size:11.5px;color:var(--faint);margin-top:6px;line-height:1.4}
+.ver-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+
 </style>
 </head>
 <body>
@@ -1548,7 +1562,9 @@ var S = {
   tenantPage:0,
   tenantPageSize:25,
   plan:"solo",           /* onboarding plan pick: solo | team */
-  debugOpen:false        /* prototype debugger panel */
+  debugOpen:false,       /* prototype debugger panel */
+  calc:{ mode:"manual", step:0, answers:{}, volume:10000, talkSecs:90, clis:2, series:"1601", planTier:"growth", vertical:"b2b", addons:[], contact:"" },
+  quoteView:null         /* ops quote detail id */
 };
 
 var DB = {
@@ -1556,6 +1572,7 @@ var DB = {
   user:{ name:"Rushil Kaul", email:"you@company.in", initials:"RK" },
   agents:[], campaigns:[], calls:[], numbers:[], testNums:[], blocks:[], dnc:[], team:[], audit:[],
   webhookLog:[], apiKeys:[], crmSync:{ last:null, status:"idle", pushed:0, failed:0 },
+  quoteReqs:[],
   seq:1
 };
 
@@ -1666,11 +1683,15 @@ var OPS = {
       defaultOn:false, configKey:"staging", requestable:true, priceInr:4999, priceUnit:"mo" },
     { id:"addon_advanced_models", name:"Runtime studio", kind:"addon",
       desc:"Customer access to STT/LLM/TTS stack, presets, and cost/latency controls (Ops always has this)",
-      defaultOn:false, configKey:"advanced_models", requestable:true, priceInr:12999, priceUnit:"mo" }
+      defaultOn:false, configKey:"advanced_models", requestable:true, priceInr:12999, priceUnit:"mo" },
+    { id:"addon_auto_qa", name:"Auto QA", kind:"addon",
+      desc:"Automated tests, AI issue detection, block-level suggested fixes with version history",
+      defaultOn:false, configKey:"auto_qa", requestable:true, priceInr:9999, priceUnit:"mo" }
   ],
   tenants:[],
   flags:[],
   requests:[],
+  quotes:[],
   usageDays:[],
   tests:[
     { id:"t1", name:"Wrong person early", status:"pass", latencyMs:820, last:null },
@@ -2186,7 +2207,16 @@ function seedOps(){
       at:new Date(Date.now()-1000*60*200) },
     { id:"rq4", tenantId:"tn4", addonId:"addon_api", status:"approved",
       note:"KYC batch create", by:"eng@plant.health",
-      at:new Date(Date.now()-1000*60*800) }
+      at:new Date(Date.now()-1000*60*800) },
+    { id:"rq5", tenantId:"tn1", addonId:"addon_auto_qa", status:"pending",
+      note:"Want Auto QA on collections scripts", by:"ops@northline.in",
+      at:new Date(Date.now()-1000*60*25) }
+  ];
+  OPS.quotes = [
+    { id:"q_seed1", source:"customer", tenantId:"tn2", contact:"ops@moglix.com",
+      inputs:{ volume:40000, talkSecs:95, clis:6, series:"1601", planTier:"growth", vertical:"delivery", addons:["addon_whatsapp","addon_webhooks"] },
+      estimate:{ volume:40000, talkSecs:95, mrr:14999, expectedRevenue:2016000, margin:2001001, telephony:209000, minutes:63333, setup:15000, year1:194988, lineItems:[{label:"Plan · growth",amount:14999},{label:"Telephony",amount:209000},{label:"WhatsApp",amount:4999},{label:"Webhooks",amount:2999}] },
+      status:"pending", at:new Date(Date.now()-1000*60*180), discount:0, note:"" }
   ];
   OPS.tenants.forEach(function(t){
     OPS.requests.forEach(function(r){
@@ -4445,7 +4475,16 @@ function viewPre(){
   if(S.pre === "auth") h += preAuth();
   if(S.pre === "plan") h += prePlan();
   if(S.pre === "qualify") h += preQualify();
+  if(S.pre === "calc") h += preCalc();
   h += '</div></div>';
+  return h;
+}
+
+function preCalc(){
+  var h = '<div><h1 style="font-size:25px">Estimate your cost</h1>' +
+    '<p class="sub">Guided or manual. Requesting a quote emails Ops — this preview is not binding.</p></div>';
+  h += '<div class="mt24">' + viewCostCalc({ ops:false }) + '</div>';
+  h += '<button class="pre-btn alt mt16" data-do="calcBackPre">Back to plans</button>';
   return h;
 }
 
@@ -4478,6 +4517,7 @@ function prePlan(){
   h += '</div>';
   h += '<button class="pre-btn mt16" data-do="trial">Start the 14 day trial</button>';
   h += '<button class="pre-btn alt mt8" data-do="free">Continue on the free plan</button>';
+  h += '<button class="pre-btn alt mt8" data-do="openCalcPre">Estimate cost</button>';
   h += '<p class="pre-fine center" style="margin-top:14px">No card needed either way.</p>';
   return h;
 }
@@ -4602,6 +4642,8 @@ function viewHome(){
   DB.agents.slice(0,4).forEach(function(a){ h += agentRow(a); });
   h += '</div>';
 
+  h += homeAgentOpsTable();
+
   var next = nextThing();
   if(next){
     h += '<div class="note acc mt32">' + I.info + '<span><b class="entity-name" style="font-size:14px;display:inline">' + esc(next.t) + '</b><br>' + esc(next.d) +
@@ -4637,16 +4679,51 @@ function homeStrip(){
   var talk = 0;
   calls.forEach(function(c){ if(currentStatus(c) === "completed") talk += (c.secs || 0); });
   var mins = DB.org.minsUsed;
+  var roi = (typeof estimateRoiToday === "function") ? estimateRoiToday() : null;
   var h = '<div class="dash">' +
     '<div class="tile' + (live ? " live" : "") + '" data-live-tile="running"><div class="k">Running</div><div class="v" data-live="home-running">' + live + '</div><div class="s">campaigns live now</div></div>' +
     '<div class="tile"><div class="k">Completed</div><div class="v">' + num(completed) + '</div><div class="s">current status, of ' + num(calls.length) + '</div></div>' +
     '<div class="tile"><div class="k">Need another try</div><div class="v">' + num(retrying) + '</div><div class="s">rescheduled or retrying</div></div>' +
     '<div class="tile"><div class="k">Talk today</div><div class="v">' + Math.floor(talk/60) + 'm</div><div class="s"><span data-live="mins-left">' + num(DB.org.minsTotal - mins) + ' minutes left</span></div></div>' +
     '</div>';
+  if(roi){
+    var mix = (roi.top || []).map(function(x){ return x.k + " " + x.n; }).slice(0,3).join(" · ") || "—";
+    h += '<div class="dash mt12">' +
+      '<div class="tile"><div class="k">Answer rate</div><div class="v">' + roi.answerRate + '%</div><div class="s">' + num(roi.connected) + ' connected of ' + num(roi.dialed) + '</div></div>' +
+      '<div class="tile"><div class="k">Outcomes</div><div class="v" style="font-size:15px;line-height:1.35">' + esc(mix) + '</div><div class="s">top dispositions today</div></div>' +
+      '<div class="tile"><div class="k">Minutes</div><div class="v">' + num(mins) + '</div><div class="s">of ' + num(DB.org.minsTotal) + ' cap</div></div>' +
+      '<div class="tile"><div class="k">Est. ROI today</div><div class="v">' + inr(roi.roi) + '</div><div class="s">value − talk cost</div></div>' +
+      '</div>';
+    h += '<p class="roi-cap">Prototype estimate: ' + inr(roi.vpc) + ' per connected (' + esc(roi.domain) + ') × ' + num(roi.connected) +
+      ' − (talk seconds × ₹4.20/min). Not finance truth.</p>';
+  }
   if(calls.length){
     h += '<div class="spread mt16"><p class="mut" style="font-size:13px;margin:0">Tiles use latest status only. Open a contact to see retries.</p>' +
       '<button class="btn sm" data-do="dltoday">Download today\'s current status</button></div>';
   }
+  return h;
+}
+
+function homeAgentOpsTable(){
+  if(!DB.agents.length) return "";
+  var showAq = featOn("addon_auto_qa");
+  var h = '<div class="mt32"><div class="spread mb16"><span class="lbl">Agent ops</span></div>';
+  h += '<div class="card"><table class="tbl"><thead><tr><th>Agent</th><th class="num">Calls</th><th class="num">Connect %</th><th>Last run</th>';
+  if(showAq) h += '<th class="num">Auto QA open</th>';
+  h += '</tr></thead><tbody>';
+  DB.agents.forEach(function(a){
+    var ac = DB.calls.filter(function(c){ return c.agentId === a.id; });
+    var conn = ac.filter(function(c){ return c.connected; }).length;
+    var pctC = ac.length ? Math.round(100 * conn / ac.length) : 0;
+    var last = null;
+    ac.forEach(function(c){ if(!last || c.at > last) last = c.at; });
+    h += '<tr class="click" data-do="open" data-v="' + a.id + '"><td><b>' + esc(a.name) + '</b></td>' +
+      '<td class="num">' + num(ac.length) + '</td><td class="num">' + pctC + '%</td>' +
+      '<td class="mut">' + (last ? esc(ago(last)) : "—") + '</td>';
+    if(showAq) h += '<td class="num">' + autoQaOpenCount(a) + '</td>';
+    h += '</tr>';
+  });
+  h += '</tbody></table></div></div>';
   return h;
 }
 
@@ -4787,6 +4864,438 @@ function viewAgent(a){
   return h;
 }
 
+
+/* ============================================================
+   AUTO QA + QUOTE ENGINE + ROI (v3.3)
+   ============================================================ */
+var AUTO_QA_SCENARIOS = [
+  { kind:"wrong_person", sev:"high", field:"greet", title:"Wrong-person handoff weak",
+    detail:"Scenario: callee says they are not the account holder. Opening does not offer a clean exit.",
+    suggested:"Namaste — main {company} se bol raha hoon. Kya main {name} se baat kar sakta hoon? Agar galat number hai to bataiye, main call band kar deta hoon." },
+  { kind:"barge_in", sev:"med", field:"systemPrompt", title:"Barge-in during amount",
+    detail:"While stating dues, interruption is ignored for too long before acknowledging.",
+    suggested:"If the customer speaks while you are stating the amount, stop within one second, acknowledge, then resume from the amount only." },
+  { kind:"hard_stop", sev:"high", field:"systemPrompt", title:"Hard-stop phrase soft",
+    detail:"Customer said 'call mat karna' — agent continued with a soft close instead of ending.",
+    suggested:"On any hard stop (mat karo, band karo, DND, don't call), apologise once, confirm no further calls, and end immediately. Do not pitch." },
+  { kind:"empty_facts", sev:"med", field:"facts", title:"Empty facts invent risk",
+    detail:"Facts sheet blank for company hours — model may invent details.",
+    suggested:"Never invent company hours, amounts, or policy. If a fact is missing, say you will note it and follow up — do not guess." },
+  { kind:"weak_close", sev:"low", field:"close", title:"Weak close / no next step",
+    detail:"Call ended without confirming promise date or alternate contact.",
+    suggested:"Before hanging up: confirm the next step in one sentence (promise date, callback window, or ticket id), thank them, then end." }
+];
+
+var ROI_VALUE = { collections:850, delivery:120, appointments:400, leads:300, rfx:600, default:250 };
+var PLAN_BASE = { trial:0, starter:4999, growth:14999, scale:39999 };
+var SERIES_RATE = { "140":0.045, "1600":0.055, "1601":0.07 }; /* INR per talk-second approx */
+
+function ensureBlockVersions(b){
+  if(!b) return b;
+  if(b.version == null) b.version = 1;
+  if(!b.versions || !b.versions.length){
+    b.versions = [{ v:1, body:b.body || "", at:new Date(Date.now()-86400000*7), who:"System", note:"Initial" }];
+  }
+  return b;
+}
+
+function pushBlockVersion(b, body, note, who){
+  ensureBlockVersions(b);
+  var next = (b.version || 1) + 1;
+  b.body = body;
+  b.version = next;
+  b.versions.push({ v:next, body:body, at:new Date(), who:who || (DB.user && DB.user.name) || "You", note:note || "Update" });
+  return b;
+}
+
+function revertBlockTo(b, v){
+  ensureBlockVersions(b);
+  var hit = null;
+  for(var i=0;i<b.versions.length;i++){ if(b.versions[i].v === v){ hit = b.versions[i]; break; } }
+  if(!hit) return false;
+  pushBlockVersion(b, hit.body, "Revert to v" + v);
+  return true;
+}
+
+function ensureAgentAutoQa(a){
+  if(!a.autoQa) a.autoQa = { lastRun:null, issues:[] };
+  return a.autoQa;
+}
+
+function runAutoQaForAgent(aid){
+  var a = agentById(aid); if(!a) return;
+  if(!featOn("addon_auto_qa")){ toast("Auto QA add-on is not enabled for this workspace."); return; }
+  var aq = ensureAgentAutoQa(a);
+  aq.lastRun = new Date();
+  aq.issues = AUTO_QA_SCENARIOS.map(function(s, i){
+    return {
+      id:"aqi_" + aid + "_" + Date.now() + "_" + i,
+      kind:s.kind, sev:s.sev, field:s.field,
+      title:s.title, detail:s.detail, suggested:s.suggested,
+      status:"open"
+    };
+  });
+  if(!a.f) a.f = {};
+  if(!a.f.close) a.f.close = a.f.greet ? "Dhanyavaad. Main ab call band karta hoon." : "";
+  logIt("Auto QA run", a.name + " · " + aq.issues.length + " issues");
+  toast("Auto QA finished — " + aq.issues.length + " findings.");
+  render();
+}
+
+function applyAutoQaIssue(aid, iid){
+  var a = agentById(aid); if(!a) return;
+  var aq = ensureAgentAutoQa(a);
+  var iss = null;
+  for(var i=0;i<aq.issues.length;i++){ if(aq.issues[i].id === iid){ iss = aq.issues[i]; break; } }
+  if(!iss || iss.status !== "open") return;
+  if(!a.f) a.f = {};
+  var field = iss.field;
+  if(field === "systemPrompt"){
+    a.systemPrompt = (a.systemPrompt ? a.systemPrompt + "\n\n" : "") + iss.suggested;
+  } else if(field === "facts"){
+    a.f.facts = (a.f.facts ? a.f.facts + "\n" : "") + iss.suggested;
+  } else {
+    a.f[field] = iss.suggested;
+  }
+  // Link / create reusable block for greet/close
+  if(field === "greet" || field === "close"){
+    var bid = a.blockIds && a.blockIds[field];
+    var b = bid ? blockById(bid) : null;
+    if(!b){
+      b = { id:"blk_aq_" + Date.now(), name:a.name + " · " + field, body:"", tags:["auto-qa"], version:1, versions:[] };
+      ensureBlockVersions(b);
+      DB.blocks.unshift(b);
+      if(!a.blockIds) a.blockIds = {};
+      a.blockIds[field] = b.id;
+    }
+    pushBlockVersion(b, iss.suggested, "Auto QA apply · " + iss.kind);
+  }
+  iss.status = "applied";
+  a.dirty = true;
+  logIt("Auto QA apply", a.name + " · " + iss.title);
+  toast("Suggestion applied. Re-test in Talk, then Publish — Auto QA does not skip publish.");
+  render();
+}
+
+function dismissAutoQaIssue(aid, iid){
+  var a = agentById(aid); if(!a) return;
+  var aq = ensureAgentAutoQa(a);
+  aq.issues.forEach(function(x){ if(x.id === iid) x.status = "dismissed"; });
+  render();
+}
+
+function autoQaOpenCount(a){
+  if(!a || !a.autoQa || !a.autoQa.issues) return 0;
+  var n = 0;
+  a.autoQa.issues.forEach(function(i){ if(i.status === "open") n++; });
+  return n;
+}
+
+function agentAutoQaPanel(a){
+  if(!featOn("addon_auto_qa")) return "";
+  var aq = ensureAgentAutoQa(a);
+  var h = '<div class="aq-panel"><div class="spread mb8"><div><b>Auto QA</b>' +
+    '<div class="mut mt4" style="font-size:12.5px">Scenario pack: wrong person, barge-in, hard-stop, empty facts, weak close. Applying a fix still requires Talk → Publish.</div></div>' +
+    '<button class="btn sm pri" data-do="runAutoQa" data-v="' + a.id + '">Run auto-test</button></div>';
+  if(aq.lastRun){
+    h += '<div class="faint mb8" style="font-size:12px">Last run ' + esc(ago(aq.lastRun)) +
+      ' · ' + autoQaOpenCount(a) + ' open</div>';
+  }
+  if(aq.issues && aq.issues.length){
+    aq.issues.forEach(function(iss){
+      h += '<div class="aq-issue"><div class="spread"><span class="sev ' + esc(iss.sev) + '">' + esc(iss.sev) +
+        '</span><span class="pill">' + esc(iss.status) + '</span></div>' +
+        '<div class="mt8"><b>' + esc(iss.title) + '</b></div>' +
+        '<div class="mut mt4" style="font-size:12.5px">' + esc(iss.detail) + '</div>' +
+        '<div class="mut mt8" style="font-size:12px">Field · <span class="mono">' + esc(iss.field) + '</span></div>' +
+        '<div class="note mt8" style="font-size:12.5px"><b>Suggested</b><div class="mt4">' + esc(iss.suggested) + '</div></div>';
+      if(iss.status === "open"){
+        h += '<div class="row gap8 mt8"><button class="btn sm pri" data-do="applyAq" data-v="' + a.id + '" data-x="' + iss.id + '">Apply to script</button>' +
+          '<button class="btn sm ghost" data-do="dismissAq" data-v="' + a.id + '" data-x="' + iss.id + '">Dismiss</button></div>';
+      }
+      h += '</div>';
+    });
+  } else {
+    h += '<p class="mut" style="font-size:13px">No run yet. Start with Run auto-test.</p>';
+  }
+  h += '</div>';
+  return h;
+}
+
+function estimateRoiToday(){
+  var domain = (DB.org && DB.org.sector) || "default";
+  var key = /collect|debt|payment/i.test(domain) ? "collections"
+    : /logist|deliver|ship/i.test(domain) ? "delivery"
+    : /appoint|health|clinic/i.test(domain) ? "appointments"
+    : /lead|sales|rfx/i.test(domain) ? "leads" : "default";
+  var vpc = ROI_VALUE[key] || ROI_VALUE.default;
+  var connected = 0, talkSecs = 0, answered = 0, dialed = 0;
+  var outcomes = {};
+  (DB.calls || []).forEach(function(c){
+    dialed++;
+    if(c.connected){ connected++; answered++; talkSecs += (c.secs || 0); }
+    var o = c.outcome || (c.connected ? "Completed" : "No answer");
+    outcomes[o] = (outcomes[o] || 0) + 1;
+  });
+  var ratePerSec = 4.20 / 60;
+  var revenue = connected * vpc;
+  var cost = talkSecs * ratePerSec;
+  var roi = Math.round(revenue - cost);
+  var top = Object.keys(outcomes).map(function(k){ return { k:k, n:outcomes[k] }; })
+    .sort(function(a,b){ return b.n - a.n; }).slice(0, 3);
+  var answerRate = dialed ? Math.round(100 * answered / dialed) : 0;
+  return { vpc:vpc, domain:key, connected:connected, talkSecs:talkSecs, revenue:revenue, cost:cost, roi:roi, top:top, answerRate:answerRate, dialed:dialed };
+}
+
+function quoteEngine(input){
+  input = input || {};
+  var volume = Math.max(0, +input.volume || 0);
+  var talkSecs = Math.max(15, +input.talkSecs || 90);
+  var clis = Math.max(1, +input.clis || 1);
+  var series = input.series || "1601";
+  var planTier = input.planTier || "growth";
+  var addons = input.addons || [];
+  var vertical = input.vertical || "b2b";
+
+  var planFee = PLAN_BASE[planTier] != null ? PLAN_BASE[planTier] : PLAN_BASE.growth;
+  var perSec = SERIES_RATE[series] || SERIES_RATE["1601"];
+  var minutes = Math.round(volume * talkSecs / 60);
+  var telephony = Math.round(volume * talkSecs * perSec);
+  var addonRows = [];
+  var addonSum = 0;
+  addons.forEach(function(id){
+    var ad = catalogById(id);
+    if(!ad) return;
+    var p = ad.priceInr || 0;
+    addonSum += p;
+    addonRows.push({ id:id, name:ad.name, amount:p });
+  });
+  var mrr = planFee + addonSum + telephony;
+  var setup = planTier === "trial" ? 0 : 15000;
+  var year1 = mrr * 12 + setup;
+  var vpc = ROI_VALUE[vertical] || ROI_VALUE.default;
+  var connectRate = 0.42;
+  var expectedRevenue = Math.round(volume * connectRate * vpc);
+  var margin = expectedRevenue - mrr;
+  var lineItems = [
+    { label:"Plan · " + planTier, amount:planFee },
+    { label:"Telephony · " + series + " · ~" + minutes + " min", amount:telephony }
+  ].concat(addonRows.map(function(r){ return { label:r.name, amount:r.amount }; }));
+  if(setup) lineItems.push({ label:"Setup (one-time)", amount:setup });
+  return {
+    addons:addonRows, telephony:telephony, minutes:minutes, mrr:mrr, setup:setup,
+    year1:year1, expectedRevenue:expectedRevenue, margin:margin, lineItems:lineItems,
+    planFee:planFee, volume:volume, talkSecs:talkSecs, clis:clis, series:series,
+    planTier:planTier, vertical:vertical
+  };
+}
+
+function ensureCalc(){
+  if(!S.calc) S.calc = { mode:"manual", step:0, answers:{}, volume:10000, talkSecs:90, clis:2, series:"1601", planTier:"growth", vertical:"b2b", addons:[], contact:"" };
+  return S.calc;
+}
+
+function guidedApplyAnswers(c){
+  var a = c.answers || {};
+  if(a.volume === "lt1"){ c.volume = 800; c.planTier = "starter"; }
+  else if(a.volume === "1to10"){ c.volume = 5000; c.planTier = "growth"; }
+  else if(a.volume === "10to50"){ c.volume = 25000; c.planTier = "growth"; c.clis = 4; }
+  else if(a.volume === "gt50"){ c.volume = 80000; c.planTier = "scale"; c.clis = 8; }
+  if(a.vertical) c.vertical = a.vertical;
+  if(a.channels === "wa"){ if(c.addons.indexOf("addon_whatsapp") < 0) c.addons.push("addon_whatsapp"); }
+  if(a.compliance === "yes"){ if(c.addons.indexOf("addon_compliance") < 0) c.addons.push("addon_compliance"); }
+  if(a.api === "yes"){ if(c.addons.indexOf("addon_api") < 0) c.addons.push("addon_api"); }
+  if(a.qa === "yes"){ if(c.addons.indexOf("addon_auto_qa") < 0) c.addons.push("addon_auto_qa"); }
+  if(a.talk === "short") c.talkSecs = 60;
+  else if(a.talk === "med") c.talkSecs = 90;
+  else if(a.talk === "long") c.talkSecs = 150;
+}
+
+var CALC_GUIDED = [
+  { id:"volume", q:"Roughly how many outbound calls per month?", opts:[
+    ["lt1","Under 1,000"],["1to10","1k–10k"],["10to50","10k–50k"],["gt50","50k+"] ] },
+  { id:"vertical", q:"Primary use case?", opts:[
+    ["collections","Collections"],["delivery","Delivery confirm"],["appointments","Appointments"],["leads","Lead follow-up"],["b2b","B2B / other"] ] },
+  { id:"talk", q:"Average talk time when connected?", opts:[
+    ["short","Under 1 min"],["med","About 1–2 min"],["long","Over 2 min"] ] },
+  { id:"channels", q:"Need WhatsApp follow-ups?", opts:[
+    ["wa","Yes"],["no","Voice only for now"] ] },
+  { id:"compliance", q:"Extra compliance / audit pack?", opts:[
+    ["yes","Yes"],["no","Standard TRAI defaults"] ] },
+  { id:"api", q:"API or webhooks into your systems?", opts:[
+    ["yes","Yes"],["no","Not yet"] ] },
+  { id:"qa", q:"Want Auto QA on scripts?", opts:[
+    ["yes","Yes"],["no","Later"] ] }
+];
+
+function viewCostCalc(opts){
+  opts = opts || {};
+  var c = ensureCalc();
+  var forOps = !!opts.ops;
+  var h = '<div class="calc-wrap">';
+  h += '<div class="calc-mode"><button class="btn sm' + (c.mode==="guided"?" on":"") + '" data-do="calcMode" data-v="guided">Guided</button>' +
+    '<button class="btn sm' + (c.mode==="manual"?" on":"") + '" data-do="calcMode" data-v="manual">Manual</button></div>';
+
+  if(c.mode === "guided" && c.step < CALC_GUIDED.length){
+    var g = CALC_GUIDED[c.step];
+    h += '<div class="card pad"><div class="lbl mb8">Question ' + (c.step+1) + ' of ' + CALC_GUIDED.length + '</div>' +
+      '<h3 style="font-size:16px" class="mb12">' + esc(g.q) + '</h3>';
+    g.opts.forEach(function(o){
+      h += '<button class="pre-opt" style="margin-bottom:8px;width:100%;text-align:left" data-do="calcAns" data-v="' + g.id + '" data-x="' + o[0] + '">' +
+        '<div class="t">' + esc(o[1]) + '</div></button>';
+    });
+    if(c.step > 0) h += '<button class="btn ghost sm mt8" data-do="calcBack">Back</button>';
+    h += '</div></div>';
+    return h;
+  }
+
+  if(c.mode === "guided") guidedApplyAnswers(c);
+  var est = quoteEngine(c);
+  h += '<div class="card pad mb16"><div class="lbl">Estimate preview</div>' +
+    '<div class="calc-live">' + inr(est.mrr) + '<span style="font-size:14px;font-weight:500;color:var(--mut)"> /mo</span></div>' +
+    '<div class="calc-cap">Not a binding quote. Ops will email commercial terms after review.</div>' +
+    '<div class="summ mt16" style="border:0;padding:0">';
+  est.lineItems.forEach(function(li){
+    h += '<div class="kv"><span class="k">' + esc(li.label) + '</span><span class="v">' + inr(li.amount) + '</span></div>';
+  });
+  h += '<div class="kv"><span class="k">Expected connected value / mo</span><span class="v">' + inr(est.expectedRevenue) + '</span></div>';
+  h += '<div class="kv"><span class="k">Rough margin vs estimate</span><span class="v">' + inr(est.margin) + '</span></div>';
+  h += '</div></div>';
+
+  h += '<div class="card pad mb16"><div class="grid2">';
+  h += '<div><div class="lbl mb8">Calls / month</div><input class="fld" type="number" id="calcVol" value="' + c.volume + '" data-do="calcField" data-v="volume"></div>';
+  h += '<div><div class="lbl mb8">Avg talk seconds</div><input class="fld" type="number" id="calcTalk" value="' + c.talkSecs + '" data-do="calcField" data-v="talkSecs"></div>';
+  h += '<div><div class="lbl mb8">CLI count</div><input class="fld" type="number" id="calcCli" value="' + c.clis + '" data-do="calcField" data-v="clis"></div>';
+  h += '<div><div class="lbl mb8">Series</div><select class="fld" id="calcSeries" data-do="calcField" data-v="series">' +
+    ["140","1600","1601"].map(function(s){ return '<option value="'+s+'"'+(c.series===s?" selected":"")+'>'+s+'</option>'; }).join("") +
+    '</select></div>';
+  h += '<div><div class="lbl mb8">Plan tier</div><select class="fld" data-do="calcField" data-v="planTier">' +
+    ["trial","starter","growth","scale"].map(function(s){ return '<option value="'+s+'"'+(c.planTier===s?" selected":"")+'>'+s+'</option>'; }).join("") +
+    '</select></div>';
+  h += '<div><div class="lbl mb8">Vertical</div><select class="fld" data-do="calcField" data-v="vertical">' +
+    [["collections","Collections"],["delivery","Delivery"],["appointments","Appointments"],["leads","Leads"],["b2b","B2B"]].map(function(p){
+      return '<option value="'+p[0]+'"'+(c.vertical===p[0]?" selected":"")+'>'+p[1]+'</option>';
+    }).join("") + '</select></div>';
+  h += '</div>';
+  h += '<div class="lbl mb8 mt16">Add-ons</div><div class="row gap8 wrap">';
+  (OPS.addons || []).forEach(function(ad){
+    if(!ad.requestable) return;
+    var on = c.addons.indexOf(ad.id) >= 0;
+    h += '<button class="btn sm' + (on?" pri":"") + '" data-do="calcToggleAd" data-v="' + ad.id + '">' + esc(ad.name) + '</button>';
+  });
+  h += '</div></div>';
+
+  h += '<div class="card pad"><div class="lbl mb8">Contact for quote</div>' +
+    '<input class="fld mb12" id="calcContact" placeholder="you@company.in" value="' + esc(c.contact || (DB.user && DB.user.email) || "") + '">' +
+    '<button class="btn pri" data-do="' + (forOps ? "opsSaveQuote" : "submitQuote") + '">' +
+    (forOps ? "Save to Quotes" : "Request a quote") + '</button>' +
+    (forOps ? '<button class="btn mt8" data-do="opsSaveSendQuote">Save &amp; send</button>' : "") +
+    '</div></div>';
+  return h;
+}
+
+function submitQuoteRequest(fromOps){
+  var c = ensureCalc();
+  var contact = (document.getElementById("calcContact") && document.getElementById("calcContact").value) || c.contact || (DB.user && DB.user.email) || "";
+  c.contact = contact;
+  var est = quoteEngine(c);
+  var q = {
+    id:"q_" + Date.now(),
+    source: fromOps ? "ops" : "customer",
+    tenantId: fromOps ? null : (DB.org && DB.org.tenantId) || null,
+    contact: contact,
+    inputs: JSON.parse(JSON.stringify(c)),
+    estimate: est,
+    status: fromOps && arguments[1] === "sent" ? "sent" : "pending",
+    at: new Date(),
+    discount: 0,
+    note: ""
+  };
+  if(!OPS.quotes) OPS.quotes = [];
+  OPS.quotes.unshift(q);
+  if(!fromOps){
+    if(!DB.quoteReqs) DB.quoteReqs = [];
+    DB.quoteReqs.unshift({ id:q.id, status:q.status, at:q.at, mrr:est.mrr });
+    toast("Quote requested — Ops will email " + contact);
+    logIt("Quote requested", inr(est.mrr) + "/mo estimate");
+  } else {
+    toast(q.status === "sent" ? ("Quote emailed to " + contact) : "Quote saved to inbox");
+    logIt("Ops quote", q.status + " · " + contact);
+  }
+  render();
+  return q;
+}
+
+function sendOpsQuote(qid){
+  var q = null;
+  (OPS.quotes || []).forEach(function(x){ if(x.id === qid) q = x; });
+  if(!q) return;
+  q.status = "sent";
+  q.sentAt = new Date();
+  if(q.tenantId){
+    // reflect on customer quoteReqs if same workspace demo
+    (DB.quoteReqs || []).forEach(function(r){ if(r.id === q.id) r.status = "sent"; });
+  }
+  toast("Quote emailed to " + (q.contact || "contact"));
+  logIt("Quote sent", q.contact + " · " + inr((q.estimate && q.estimate.mrr) || 0));
+  render();
+}
+
+function viewOpsQuotes(){
+  var h = '<div class="spread mb16"><div><h2 style="font-size:18px">Quotes</h2>' +
+    '<p class="mut" style="font-size:13px">Customer requests and Ops-built estimates. Send simulates email only.</p></div>' +
+    '<button class="btn pri sm" data-do="opsNewQuote">New quote</button></div>';
+  if(S.opsSub === "calc"){
+    h += viewCostCalc({ ops:true });
+    h += '<button class="btn ghost sm mt16" data-do="opsQuotesList">Back to inbox</button>';
+    return h;
+  }
+  if(S.quoteView){
+    var q = null;
+    (OPS.quotes || []).forEach(function(x){ if(x.id === S.quoteView) q = x; });
+    if(!q){ S.quoteView = null; }
+    else {
+      var e = q.estimate || {};
+      h += '<div class="card pad mb16"><div class="spread mb12"><b>' + esc(q.contact || "—") + '</b>' +
+        '<span class="pill">' + esc(q.status) + '</span></div>' +
+        '<div class="kv"><span class="k">Source</span><span class="v">' + esc(q.source) + '</span></div>' +
+        '<div class="kv"><span class="k">Volume</span><span class="v">' + num(e.volume) + ' · ' + num(e.talkSecs) + 's</span></div>' +
+        '<div class="kv"><span class="k">MRR estimate</span><span class="v">' + inr(e.mrr) + '</span></div>' +
+        '<div class="kv"><span class="k">Expected revenue</span><span class="v">' + inr(e.expectedRevenue) + '</span></div>' +
+        '<div class="kv"><span class="k">Margin</span><span class="v">' + inr(e.margin) + '</span></div>' +
+        '<div class="lbl mb8 mt16">Line items</div>';
+      (e.lineItems || []).forEach(function(li){
+        h += '<div class="kv"><span class="k">' + esc(li.label) + '</span><span class="v">' + inr(li.amount) + '</span></div>';
+      });
+      h += '<div class="row gap8 mt16">';
+      if(q.status !== "sent") h += '<button class="btn pri" data-do="sendQuote" data-v="' + q.id + '">Send quote</button>';
+      h += '<button class="btn ghost" data-do="opsQuotesList">Back</button></div></div>';
+      return h;
+    }
+  }
+  var rows = OPS.quotes || [];
+  if(!rows.length){
+    h += '<div class="card empty"><h3>No quotes yet</h3><p class="mut">Customer calculator submissions and Ops cold-lead quotes appear here.</p></div>';
+    return h;
+  }
+  h += '<div class="card"><table class="tbl"><thead><tr><th>Who</th><th>Volume</th><th>MRR</th><th>Rev</th><th>Margin</th><th>Status</th></tr></thead><tbody>';
+  rows.forEach(function(q){
+    var e = q.estimate || {};
+    h += '<tr class="click" data-do="openQuote" data-v="' + q.id + '"><td><b>' + esc(q.contact || "—") + '</b>' +
+      '<div class="faint">' + esc(q.source) + ' · ' + esc(ago(q.at)) + '</div></td>' +
+      '<td class="mut">' + num(e.volume) + '</td><td>' + inr(e.mrr) + '</td><td>' + inr(e.expectedRevenue) +
+      '</td><td>' + inr(e.margin) + '</td><td><span class="pill' + (q.status==="sent"?" ok":"") + '">' + esc(q.status) + '</span></td></tr>';
+  });
+  h += '</tbody></table></div>';
+  return h;
+}
+
+function blockById(id){
+  for(var i=0;i<(DB.blocks||[]).length;i++){ if(DB.blocks[i].id === id) return DB.blocks[i]; }
+  return null;
+}
+
+
 function agentScript(a, studio){
   ensureAgentStack(a);
   var h = "";
@@ -4840,6 +5349,7 @@ function agentScript(a, studio){
     });
     h += '</div>';
   }
+  h += agentAutoQaPanel(a);
   return h;
 }
 
@@ -5538,13 +6048,15 @@ function setBlocks(){
     'Change the block and every agent using it updates, so keep company-wide wording here.</span></div>';
   if(!DB.blocks.length) return h + '<div class="card empty"><h3>No blocks yet</h3>' +
     '<p>Open any agent, find a piece of wording you will use again, and save it from the block button.</p></div>';
-  h += '<div class="card"><table class="tbl"><thead><tr><th>Block</th><th>Goes in</th><th class="num">Used by</th><th>Updated</th></tr></thead><tbody>';
+  h += '<div class="card"><table class="tbl"><thead><tr><th>Block</th><th>Goes in</th><th class="num">Used by</th><th>Ver</th><th>Updated</th></tr></thead><tbody>';
   DB.blocks.forEach(function(b){
+    ensureBlockVersions(b);
     var f = FIELDS.filter(function(x){ return x[0] === b.field; })[0];
     h += '<tr class="click" data-do="openblock" data-v="' + b.id + '">' +
-      '<td><b>' + esc(b.name) + '</b><div class="faint trunc" style="max-width:340px;font-size:12px">' + esc(b.body.slice(0,90)) + '</div></td>' +
+      '<td><b>' + esc(b.name) + '</b><div class="faint trunc" style="max-width:340px;font-size:12px">' + esc((b.body||"").slice(0,90)) + '</div></td>' +
       '<td class="mut">' + esc(f ? f[1] : b.field) + '</td>' +
       '<td class="num">' + b.uses + '</td>' +
+      '<td class="mono">v' + (b.version||1) + '</td>' +
       '<td class="mut">' + esc(ago(b.at)) + '</td></tr>';
   });
   h += '</tbody></table></div>';
@@ -5660,6 +6172,11 @@ function customerAddonSurfaces(t){
       '<p class="mut mt8" style="font-size:13px">Extra audit exports and consent packs are on. Download from the Compliance record tab.</p>' +
       '<button class="btn sm mt8" data-do="stab" data-v="rec">Open compliance record</button></div>';
   }
+  if(tenantHas(t, "addon_auto_qa")){
+    h += '<div class="card pad mt16"><div class="spread mb8"><b>Auto QA</b><span class="pill ok">On</span></div>' +
+      '<p class="mut" style="font-size:13px">Run scenario packs from any agent Script tab. Applying a suggestion updates the script and versions reusable blocks. Talk → Publish is still required.</p>' +
+      '<button class="btn sm mt8" data-do="go" data-v="agents">Open agents</button></div>';
+  }
   return h;
 }
 
@@ -5702,6 +6219,15 @@ function setBill(){
     '<div class="kv"><span class="k">Roughly per call</span><span class="v">₹7.70</span></div>' +
     '<div class="kv"><span class="k">Unanswered</span><span class="v">Not charged</span></div>' +
     '</div></div></div>';
+  if(DB.quoteReqs && DB.quoteReqs.length){
+    var qr = DB.quoteReqs[0];
+    h += '<div class="note mt16">' + I.info + '<span>';
+    if(qr.status === "sent") h += '<b>Quote sent</b> · check email for commercial terms.';
+    else h += '<b>Quote requested</b> · Ops will email your quote. Estimate was ' + inr(qr.mrr) + '/mo.';
+    h += '</span></div>';
+  }
+  h += '<div class="mt32"><div class="spread mb16"><h3 style="font-size:16px;margin:0">Cost calculator</h3></div>' +
+    viewCostCalc({ ops:false }) + '</div>';
   return h;
 }
 
@@ -5851,10 +6377,22 @@ function viewDrawer(){
 
   if(d.k === "block"){
     var b = d.block;
+    ensureBlockVersions(b);
     h += '<div class="drw-h"><div class="grow"><b>' + esc(b.name) + '</b>' +
-      '<div class="faint" style="font-size:12px">Used by ' + plural(b.uses,"agent") + '</div></div>' +
+      '<div class="faint" style="font-size:12px">Used by ' + plural(b.uses,"agent") + ' · v' + (b.version||1) + '</div></div>' +
       '<button class="btn ghost sm" data-do="closedrw">' + I.x + '</button></div>';
     h += '<div class="drw-b"><div class="ib"><div class="ib-b">' + tokens(b.body) + '</div></div>';
+    h += '<div class="lbl mb8 mt16">Version history</div>';
+    (b.versions || []).slice().reverse().forEach(function(ver){
+      h += '<div class="ver-row"><span class="mono">v' + ver.v + '</span>' +
+        '<span class="grow mut trunc">' + esc(ver.note || "") + ' · ' + esc(ver.who || "") + ' · ' + esc(ago(ver.at)) + '</span>';
+      if(ver.v !== b.version){
+        h += '<button class="btn sm ghost" data-do="revertBlock" data-v="' + b.id + '" data-x="' + ver.v + '">Revert</button>';
+      } else {
+        h += '<span class="pill ok">Current</span>';
+      }
+      h += '</div>';
+    });
     h += '<div class="lbl mb8 mt16">Where it is used</div>';
     DB.agents.forEach(function(a){
       if(a.f[b.field] === b.body){
@@ -6103,6 +6641,7 @@ var OPS_NAV_WORK = [
   ["overview","Dashboard",I.home],
   ["inbox","Inbox",I.call],
   ["requests","Requests",I.info],
+  ["quotes","Quotes",I.camp],
   ["tenants","Customers",I.agent]
 ];
 var OPS_NAV_SYS = [
@@ -6220,8 +6759,9 @@ function viewAdminShell(){
   }
   h += '<nav class="nav" aria-label="Ops">';
   h += '<div class="ops-nav-group">Work</div>';
+  var qPend = (OPS.quotes || []).filter(function(q){ return q.status === "pending"; }).length;
   OPS_NAV_WORK.forEach(function(n){
-    var b = n[0] === "inbox" ? inbox : (n[0] === "requests" ? reqs : (n[0] === "tenants" ? OPS.tenants.length : 0));
+    var b = n[0] === "inbox" ? inbox : (n[0] === "requests" ? reqs : (n[0] === "quotes" ? qPend : (n[0] === "tenants" ? OPS.tenants.length : 0)));
     h += navBtn(n, b);
   });
   h += '<div class="ops-nav-group">System</div>';
@@ -6236,7 +6776,7 @@ function viewAdminShell(){
     '<div class="faint" style="font-size:11px">' + esc(OPS.operator.role) + '</div></span></button>';
   h += '</div></aside>';
 
-  var wide = S.aroute === "tenants" || S.aroute === "usage" || S.aroute === "requests" || S.aroute === "overview" || S.aroute === "inbox";
+  var wide = S.aroute === "tenants" || S.aroute === "usage" || S.aroute === "requests" || S.aroute === "quotes" || S.aroute === "overview" || S.aroute === "inbox";
   h += '<div class="main"><div class="top">' + adminCrumbs() + '<span class="grow"></span>' +
     '<span class="ops-badge" title="Open work">' + num(inbox) + ' open</span>' +
     '<button class="btn sm" data-do="ago" data-v="inbox">Inbox</button></div>';
@@ -6244,6 +6784,7 @@ function viewAdminShell(){
   if(S.aroute === "overview")  h += viewOpsDashboard();
   else if(S.aroute === "inbox") h += viewOpsOverview();
   else if(S.aroute === "requests") h += viewOpsRequests();
+  else if(S.aroute === "quotes") h += viewOpsQuotes();
   else if(S.aroute === "tenants")  h += viewOpsTenants();
   else if(S.aroute === "platform") h += viewOpsPlatform();
   else if(S.aroute === "prompts")  h += viewOpsPrompts();
@@ -6943,6 +7484,18 @@ function addonConfigBlock(t, a){
       '<input class="fld" id="cfg_' + t.id + '_byok_llm" value="' + esc(cfg.llm||"") + '"></div>' +
       '<div><div class="lbl mb8">STT key hint</div>' +
       '<input class="fld" id="cfg_' + t.id + '_byok_stt" value="' + esc(cfg.stt||"") + '"></div></div>';
+  } else if(a.id === "addon_auto_qa"){
+    h += '<p class="mut" style="font-size:13px">Scenario pack size and severity threshold. Auto QA does not bypass Talk → Publish.</p>' +
+      '<div class="grid2"><div><div class="lbl mb8">Pack</div>' +
+      '<select class="fld" id="cfg_' + t.id + '_aq_pack">' +
+      ["standard","strict","collections"].map(function(x){
+        return '<option'+(cfg.pack===x?' selected':'')+'>'+x+'</option>';
+      }).join("") + '</select></div>' +
+      '<div><div class="lbl mb8">Min severity</div>' +
+      '<select class="fld" id="cfg_' + t.id + '_aq_sev">' +
+      ["low","med","high"].map(function(x){
+        return '<option'+(cfg.minSev===x?' selected':'')+'>'+x+'</option>';
+      }).join("") + '</select></div></div>';
   } else {
     h += '<p class="mut" style="font-size:13px">No extra fields. Toggle on and use from the customer app.</p>';
   }
@@ -7553,6 +8106,9 @@ document.addEventListener("change", function(e){
   if(t.tagName === "INPUT" && t.getAttribute("data-do") === "renin"){
     act("renin", t.getAttribute("data-v"), t);
   }
+  if(t.tagName === "INPUT" && t.getAttribute("data-do") === "calcField"){
+    act("calcField", t.value, t);
+  }
   if(t.tagName === "INPUT" && t.type === "file" && (t.getAttribute("data-do") === "upsheet" || t.getAttribute("data-do") === "mcfile")){
     act(t.getAttribute("data-do"), t.getAttribute("data-v") || t.value, t);
   }
@@ -7898,6 +8454,9 @@ function act(d, v, el){
       c.embedModel = val("cfg_"+tid+"_kb_emb") || "text-embedding-3-small";
     } else if(ad.id === "addon_byok"){
       c.llm = val("cfg_"+tid+"_byok_llm") || ""; c.stt = val("cfg_"+tid+"_byok_stt") || "";
+    } else if(ad.id === "addon_auto_qa"){
+      c.pack = val("cfg_"+tid+"_aq_pack") || "standard";
+      c.minSev = val("cfg_"+tid+"_aq_sev") || "low";
     }
     render(); toast(ad.name + " config saved."); return;
   }
@@ -8024,7 +8583,9 @@ function act(d, v, el){
       if(adq && !tq.addonCfg[adq.configKey]) tq.addonCfg[adq.configKey] = {};
     }
     var adOk = catalogById(rq.addonId);
-    render(); toast("Approved " + (adOk?adOk.name:"add-on") + " · " + addonPrice(adOk), "ok"); return;
+    var msg = "Approved " + (adOk?adOk.name:"add-on") + " · " + addonPrice(adOk);
+    if(rq.addonId === "addon_auto_qa") msg += " · Auto QA still needs Talk → Publish after apply";
+    render(); toast(msg, "ok"); return;
   }
   if(d === "rejectReq"){
     var rj = requestById(v);
@@ -8219,6 +8780,64 @@ function act(d, v, el){
     }
     return;
   }
+
+  /* ---------- Auto QA / calculator / quotes ---------- */
+  if(d === "runAutoQa"){ runAutoQaForAgent(v); return; }
+  if(d === "applyAq"){
+    var ax = el && el.getAttribute("data-x");
+    applyAutoQaIssue(v, ax); return;
+  }
+  if(d === "dismissAq"){
+    var dx = el && el.getAttribute("data-x");
+    dismissAutoQaIssue(v, dx); return;
+  }
+  if(d === "revertBlock"){
+    var blr = blockById(v);
+    var rv = el && parseInt(el.getAttribute("data-x"), 10);
+    if(blr && revertBlockTo(blr, rv)){
+      toast("Reverted — new version restores v" + rv);
+      logIt("Block revert", blr.name + " → v" + blr.version);
+      render();
+    }
+    return;
+  }
+  if(d === "openCalcPre"){ S.pre = "calc"; ensureCalc().mode = "manual"; ensureCalc().step = 0; render(); return; }
+  if(d === "calcBackPre"){ S.pre = "plan"; render(); return; }
+  if(d === "calcMode"){ ensureCalc().mode = v; ensureCalc().step = 0; render(); return; }
+  if(d === "calcAns"){
+    var cA = ensureCalc();
+    var ansKey = v;
+    var ansVal = el && el.getAttribute("data-x");
+    cA.answers[ansKey] = ansVal;
+    cA.step = (cA.step || 0) + 1;
+    if(cA.step >= CALC_GUIDED.length) guidedApplyAnswers(cA);
+    render(); return;
+  }
+  if(d === "calcBack"){
+    var cB = ensureCalc();
+    cB.step = Math.max(0, (cB.step || 0) - 1);
+    render(); return;
+  }
+  if(d === "calcField"){
+    var cF = ensureCalc();
+    var field = el && el.getAttribute("data-v");
+    if(field === "volume" || field === "talkSecs" || field === "clis") cF[field] = parseInt(v, 10) || cF[field];
+    else if(field) cF[field] = v;
+    render(); return;
+  }
+  if(d === "calcToggleAd"){
+    var cT = ensureCalc();
+    var ix = cT.addons.indexOf(v);
+    if(ix >= 0) cT.addons.splice(ix, 1); else cT.addons.push(v);
+    render(); return;
+  }
+  if(d === "submitQuote"){ submitQuoteRequest(false); return; }
+  if(d === "opsSaveQuote"){ submitQuoteRequest(true); S.opsSub = null; S.aroute = "quotes"; return; }
+  if(d === "opsSaveSendQuote"){ var qs = submitQuoteRequest(true, "sent"); S.opsSub = null; S.aroute = "quotes"; S.quoteView = qs && qs.id; return; }
+  if(d === "opsNewQuote"){ S.opsSub = "calc"; S.quoteView = null; ensureCalc().mode = "manual"; ensureCalc().step = 0; ensureCalc().contact = ""; render(); return; }
+  if(d === "opsQuotesList"){ S.opsSub = null; S.quoteView = null; render(); return; }
+  if(d === "openQuote"){ S.quoteView = v; S.opsSub = null; render(); return; }
+  if(d === "sendQuote"){ sendOpsQuote(v); return; }
 
   /* ---------- home ---------- */
   if(d === "ask"){ doAsk(); return; }
