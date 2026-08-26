@@ -973,13 +973,15 @@ hr.sep{border:0; border-top:1px solid var(--line); margin:20px 0;}
 .gate-bar i{display:block; height:100%;}
 
 /* drawer */
-.drw-bg{position:fixed; inset:0; background:rgba(10,10,8,.42); z-index:70; animation:fade .16s ease;}
+.drw-bg{position:fixed; inset:0; background:rgba(10,10,8,.42); z-index:70;}
+.drw-bg.is-new{animation:fade .16s ease;}
 @keyframes fade{ from{opacity:0;} to{opacity:1;} }
 .drw{
   position:fixed; top:0; right:0; bottom:0; width:min(560px,100%); z-index:71;
   background:var(--panel); border-left:1px solid var(--line); box-shadow:var(--shadow-lg);
-  display:flex; flex-direction:column; animation:slide .2s cubic-bezier(.2,.8,.3,1);
+  display:flex; flex-direction:column;
 }
+.drw.is-new{animation:slide .2s cubic-bezier(.2,.8,.3,1);}
 @keyframes slide{ from{transform:translateX(24px); opacity:.5;} to{transform:none; opacity:1;} }
 .drw-h{padding:18px 22px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:12px;}
 .drw-b{flex:1; overflow-y:auto; padding:22px;}
@@ -987,12 +989,20 @@ hr.sep{border:0; border-top:1px solid var(--line); margin:20px 0;}
 
 /* modal */
 .mod-bg{position:fixed; inset:0; background:rgba(10,10,8,.42); z-index:70; display:flex;
-  align-items:center; justify-content:center; padding:24px; animation:fade .16s ease;}
+  align-items:center; justify-content:center; padding:24px;}
+.mod-bg.is-new{animation:fade .16s ease;}
 .mod{
   width:min(520px,100%); max-height:86vh; overflow-y:auto; background:var(--panel);
-  border:1px solid var(--line); border-radius:18px; box-shadow:var(--shadow-lg); animation:pop .18s cubic-bezier(.2,.8,.3,1);
+  border:1px solid var(--line); border-radius:18px; box-shadow:var(--shadow-lg);
+  position:relative; z-index:1;
 }
+.mod-bg.is-new .mod{animation:pop .18s cubic-bezier(.2,.8,.3,1);}
 @keyframes pop{ from{transform:scale(.97); opacity:0;} to{transform:none; opacity:1;} }
+.cmd.is-new{animation:fade .16s ease;}
+.cmd-box{position:relative; z-index:1;}
+@media (prefers-reduced-motion: reduce){
+  .mod-bg.is-new, .mod-bg.is-new .mod, .cmd.is-new, .drw-bg.is-new, .drw.is-new{animation:none;}
+}
 
 /* toast */
 .toast{
@@ -4879,8 +4889,8 @@ function viewCampaigns(){
   if(liveAgents.length && canRunCampaigns()){
     h += '<div class="card pad mb16">';
     h += '<div class="lbl mb8">Start today’s calls</div>';
-    h += '<h3 style="font-size:20px;margin-bottom:6px;letter-spacing:-.02em">Who should call, and how many?</h3>';
-    h += '<p class="mut mb16" style="font-size:13.5px">Pick the agent, drop your list (or enter a count). We clean the list before anything dials.</p>';
+    h += '<h3 style="font-size:20px;margin-bottom:6px;letter-spacing:-.02em">Upload today’s list</h3>';
+    h += '<p class="mut mb16" style="font-size:13.5px">Pick the agent, then drop your Excel or CSV. We’ll show how many calls will go out before anything dials.</p>';
     h += '<div class="lbl mb8">Agent</div><select class="fld mb12" id="dailyag" data-do="dailyag">';
     liveAgents.forEach(function(a){
       h += '<option value="' + a.id + '"' + (pick && pick.id === a.id ? " selected" : "") + '>' + esc(a.name) + '</option>';
@@ -4889,16 +4899,15 @@ function viewCampaigns(){
     if(featOn("excel_templates")){
       h += '<div class="camp-simple-drop">';
       h += '<div class="t">Drop today’s Excel or CSV</div>';
-      h += '<div class="faint" style="font-size:13px;margin-bottom:14px">Or click to choose a file</div>';
+      h += '<div class="faint" style="font-size:13px;margin-bottom:14px">Required — we need the contact list to start</div>';
       h += '<input type="file" accept=".csv,.xlsx,.xls" data-do="upsheet" data-v="' + (pick ? pick.id : "") + '">';
       h += '<div class="row gap8" style="justify-content:center;position:relative;z-index:1;pointer-events:none">';
       h += '<button class="btn sm" data-do="dltemplate" data-v="' + (pick ? pick.id : "") + '" style="pointer-events:auto">Download blank template</button>';
-      h += '<button class="btn sm pri" data-do="newcamp" data-v="' + (pick ? pick.id : "") + '" style="pointer-events:auto">Continue without file</button>';
       h += '</div></div>';
     } else {
-      h += '<button class="btn pri full mb8" data-do="newcamp" data-v="' + (pick ? pick.id : "") + '">Enter contact count and start</button>';
+      h += '<button class="btn pri full mb8" data-do="newcamp" data-v="' + (pick ? pick.id : "") + '">Start with contact count</button>';
     }
-    h += '<p class="faint" style="font-size:12.5px;margin:0">You’ll see exactly how many numbers will be called before anything starts.</p>';
+    h += '<p class="faint" style="font-size:12.5px;margin:0">You’ll confirm the call count on the next screen.</p>';
     h += '</div>';
   }
 
@@ -5402,7 +5411,9 @@ function setRec(){
    ============================================================ */
 function viewDrawer(){
   var d = S.drawer; if(!d) return "";
-  var h = '<div class="drw-bg" data-do="closedrw"></div><div class="drw">';
+  var fresh = !S._drawerKeep;
+  S._drawerKeep = true;
+  var h = '<div class="drw-bg' + (fresh ? " is-new" : "") + '" data-backdrop="drawer"></div><div class="drw' + (fresh ? " is-new" : "") + '">';
 
   if(d.k === "call"){
     var c = d.call, a = agentById(c.agentId);
@@ -5548,7 +5559,9 @@ function viewDrawer(){
 
 function viewModal(){
   var m = S.modal; if(!m) return "";
-  var h = '<div class="mod-bg" data-do="closemod"><div class="mod" data-stop="1">';
+  var fresh = !S._modalKeep;
+  S._modalKeep = true;
+  var h = '<div class="mod-bg' + (fresh ? " is-new" : "") + '" data-backdrop="modal"><div class="mod" data-stop="1">';
 
   if(m.k === "camp"){
     h += '<div class="pad-lg">';
@@ -5583,34 +5596,56 @@ function viewModal(){
     if(m.step === 1){
       var ag = agentById(m.agentId); ensureIO(ag);
       var cols = (m.csvCols || (ag ? sheetHeaders(ag).join(",") : "phone")).split(",");
-      h += '<p class="mut mb12" style="font-size:14px">How many contacts are on today’s list?</p>';
-      h += '<div class="camp-hero" style="margin-top:0">';
-      h += '<input class="fld camp-count-fld" id="mccount" inputmode="numeric" value="' + (m.count || 2500) + '" aria-label="Number of contacts">';
-      h += '<div class="l">contacts on this list</div>';
-      h += '<div class="sub">We’ll remove bad / blocked numbers before dialling</div></div>';
+      var needFile = featOn("excel_templates");
+      var hasFile = !!m.fileName;
+      h += '<p class="mut mb12" style="font-size:14px">' +
+        (needFile ? "Upload today’s contact list to continue." : "How many contacts are on today’s list?") + '</p>';
+      if(needFile){
+        h += '<div class="camp-simple-drop" style="margin-top:0">';
+        if(hasFile){
+          h += '<div class="t">' + esc(m.fileName) + '</div>';
+          h += '<div class="faint" style="font-size:13px;margin-bottom:10px">' + num(m.count || 0) + ' contacts found · click to replace</div>';
+        } else {
+          h += '<div class="t">Drop Excel or CSV here</div>';
+          h += '<div class="faint" style="font-size:13px;margin-bottom:10px">Or click to choose a file</div>';
+        }
+        h += '<input type="file" accept=".csv,.xlsx,.xls" data-do="mcfile">';
+        h += '<div class="row gap8" style="justify-content:center;position:relative;z-index:1;pointer-events:none">';
+        h += '<button class="btn sm" data-do="dltemplate" data-v="' + (ag ? ag.id : "") + '" style="pointer-events:auto">Download blank template</button>';
+        h += '</div></div>';
+      }
+      if(hasFile || !needFile){
+        h += '<div class="camp-hero" style="margin-top:0">';
+        if(needFile){
+          h += '<div class="n">' + num(m.count || 0) + '</div>';
+          h += '<div class="l">contacts on this list</div>';
+        } else {
+          h += '<input class="fld camp-count-fld" id="mccount" inputmode="numeric" value="' + (m.count || 2500) + '" aria-label="Number of contacts">';
+          h += '<div class="l">contacts on this list</div>';
+        }
+        h += '<div class="sub">We’ll remove bad / blocked numbers before dialling</div></div>';
+      }
       h += '<div class="lbl mb8">Name (optional)</div>' +
         '<input class="fld mb12" id="mcname" placeholder="e.g. 26 Aug overdue" value="' + esc(m.name || (ag ? ag.domainLabel + " · today" : "")) + '">';
-      if(featOn("excel_templates") && ag){
-        h += '<div class="row gap8 wrap mb8">' +
-          '<button class="btn sm" data-do="dltemplate" data-v="' + ag.id + '">Download blank template</button>' +
-          '<span class="faint" style="font-size:12.5px">Columns already match this agent</span></div>';
-      }
-      h += '<details class="camp-adv"><summary>Need to match columns? (optional)</summary>';
-      h += '<input class="fld mb12 mt8" id="mccols" value="' + esc(cols.join(",")) + '" placeholder="CSV headings">';
-      h += '<div class="map-row"><span class="mono">phone</span><span class="pill ok">required</span></div>';
-      (ag ? ag.ins : []).forEach(function(v){
-        h += '<div class="map-row"><span class="tok">{{' + esc(v.key) + '}}</span>' +
-          '<select class="fld" data-map="' + esc(v.key) + '">';
-        cols.forEach(function(c){
-          var on = c.trim() === v.key;
-          h += '<option' + (on ? " selected" : "") + '>' + esc(c.trim()) + '</option>';
+      if(hasFile || !needFile){
+        h += '<details class="camp-adv"><summary>Need to match columns? (optional)</summary>';
+        h += '<input class="fld mb12 mt8" id="mccols" value="' + esc(cols.join(",")) + '" placeholder="CSV headings">';
+        h += '<div class="map-row"><span class="mono">phone</span><span class="pill ok">required</span></div>';
+        (ag ? ag.ins : []).forEach(function(v){
+          h += '<div class="map-row"><span class="tok">{{' + esc(v.key) + '}}</span>' +
+            '<select class="fld" data-map="' + esc(v.key) + '">';
+          cols.forEach(function(c){
+            var on = c.trim() === v.key;
+            h += '<option' + (on ? " selected" : "") + '>' + esc(c.trim()) + '</option>';
+          });
+          h += '</select></div>';
         });
-        h += '</select></div>';
-      });
-      h += '</details>';
+        h += '</details>';
+      }
       h += '<div class="row gap8 mt16" style="justify-content:flex-end">' +
         '<button class="btn" data-do="mcamp" data-v="back">Back</button>' +
-        '<button class="btn pri" data-do="mcamp" data-v="gate">Check list</button></div>';
+        '<button class="btn pri" data-do="mcamp" data-v="gate"' +
+          ((needFile && !hasFile) ? " disabled" : "") + '>Check list</button></div>';
     }
 
     if(m.step === 2){
@@ -5712,6 +5747,9 @@ function viewModal(){
   if(m.k === "menu"){
     var ma = agentById(m.agentId);
     h += '<div class="pad">';
+    h += '<div class="spread mb12"><div><div class="lbl" style="margin:0">Agent</div>' +
+      '<div style="font-weight:600;font-size:15px">' + esc(ma ? ma.name : "") + '</div></div>' +
+      '<button class="btn ghost sm" data-do="closemod" aria-label="Close">' + I.x + '</button></div>';
     h += '<button class="opt" data-do="dupe" data-v="' + ma.id + '"><span class="n">' + I.copy + '</span>' +
       '<span><span class="t">Duplicate</span><span class="d">A copy you can change without touching this one</span></span></button>';
     h += '<button class="opt" data-do="exportp" data-v="' + ma.id + '"><span class="n">' + I.up + '</span>' +
@@ -5911,7 +5949,7 @@ function viewAdminShell(){
   });
   h += '</nav>';
   if(S.opsMore){
-    h += '<div class="cmd" data-do="opsMore"><div class="cmd-box" data-stop="1" style="margin-top:auto;margin-bottom:72px">';
+    h += '<div class="cmd" data-backdrop="opsMore"><div class="cmd-box" data-stop="1" style="margin-top:auto;margin-bottom:72px">';
     h += '<div class="pad"><b>More Ops</b></div>';
     OPS_NAV_SYS.forEach(function(n){
       h += '<button class="cmd-row" data-do="ago" data-v="' + n[0] + '">' + n[2] + '<span style="margin-left:8px">' + esc(n[1]) + '</span></button>';
@@ -6753,7 +6791,9 @@ function viewPalette(){
   if(!S.palette) return "";
   var items = palItems();
   if(S.palix >= items.length) S.palix = 0;
-  var h = '<div class="cmd" data-do="closepal"><div class="cmd-box" data-stop="1">';
+  var fresh = !S._palKeep;
+  S._palKeep = true;
+  var h = '<div class="cmd' + (fresh ? " is-new" : "") + '" data-backdrop="palette"><div class="cmd-box" data-stop="1">';
   h += '<input id="palin" placeholder="Jump to an agent, campaign, test, theme…" value="' + esc(S.palq||"") + '">';
   items.forEach(function(it,i){
     h += '<button class="cmd-row' + (i===S.palix?" on":"") + '" data-do="palgo" data-v="' + esc(it.k) + '">' +
@@ -6768,6 +6808,9 @@ function render(){
   document.documentElement.setAttribute("data-theme", S.theme);
   document.documentElement.setAttribute("data-mode", S.mode === "admin" ? "admin" : "customer");
   persistTheme();
+  if(!S.modal) S._modalKeep = false;
+  if(!S.palette) S._palKeep = false;
+  if(!S.drawer) S._drawerKeep = false;
   var active = document.activeElement;
   if(active && active.id) S.focusId = active.id;
   var h = "";
@@ -6891,11 +6934,18 @@ function wire(){
   var palin = document.getElementById("palin");
   if(palin){
     palin.focus();
-    palin.addEventListener("input", function(){ S.palq = palin.value; S.palix = 0; render(); });
+    if(typeof S._palCaret === "number"){
+      try{ palin.setSelectionRange(S._palCaret, S._palCaret); }catch(e){}
+    }
+    palin.addEventListener("input", function(){
+      S.palq = palin.value; S.palix = 0; S.focusId = "palin";
+      S._palCaret = palin.selectionStart;
+      render();
+    });
     palin.addEventListener("keydown", function(e){
       var items = palItems();
-      if(e.key === "ArrowDown"){ e.preventDefault(); S.palix = Math.min(items.length-1, S.palix+1); render(); }
-      if(e.key === "ArrowUp"){ e.preventDefault(); S.palix = Math.max(0, S.palix-1); render(); }
+      if(e.key === "ArrowDown"){ e.preventDefault(); S.palix = Math.min(items.length-1, S.palix+1); S._palCaret = palin.selectionStart; render(); }
+      if(e.key === "ArrowUp"){ e.preventDefault(); S.palix = Math.max(0, S.palix-1); S._palCaret = palin.selectionStart; render(); }
       if(e.key === "Enter"){ e.preventDefault(); if(items[S.palix]) act("palgo", items[S.palix].k); }
     });
   }
@@ -6985,19 +7035,30 @@ function showSlash(fe, a){
    EVENT ROUTING
    ============================================================ */
 document.addEventListener("click", function(e){
-  var stop = e.target.closest("[data-stop]");
-  var t = e.target.closest("[data-do]");
-  if(!t){
-    if(!stop){
-      var bg = e.target.closest(".mod-bg");
-      if(bg){ S.modal = null; render(); }
-    }
-    return;
+  /* Backdrop only — never treat clicks inside .mod / .cmd-box / .drw as close */
+  var bd = e.target.getAttribute && e.target.getAttribute("data-backdrop");
+  if(bd === "modal"){
+    S.modal = null; S._modalKeep = false; render(); return;
   }
+  if(bd === "palette"){
+    S.palette = false; S._palKeep = false; render(); return;
+  }
+  if(bd === "drawer"){
+    S.drawer = null; S._drawerKeep = false; render(); return;
+  }
+  if(bd === "opsMore"){
+    S.opsMore = false; render(); return;
+  }
+
+  var t = e.target.closest("[data-do]");
+  if(!t) return;
   if(t.hasAttribute("disabled")) return;
+  if(t.getAttribute("data-backdrop")) return;
+  /* Clicks inside overlays must not bubble to a parent closer */
+  if(e.target.closest(".mod, .cmd-box, .drw, .dbg-panel")) e.stopPropagation();
   var tag = t.tagName;
   if(tag === "SELECT" || tag === "TEXTAREA") return;
-  if(tag === "INPUT") return;
+  if(tag === "INPUT" && t.type !== "button" && t.type !== "submit") return;
   e.preventDefault();
   e.stopPropagation();
   act(t.getAttribute("data-do"), t.getAttribute("data-v"), t);
@@ -7009,8 +7070,8 @@ document.addEventListener("change", function(e){
   if(t.tagName === "INPUT" && t.getAttribute("data-do") === "renin"){
     act("renin", t.getAttribute("data-v"), t);
   }
-  if(t.tagName === "INPUT" && t.type === "file" && t.getAttribute("data-do") === "upsheet"){
-    act("upsheet", t.getAttribute("data-v") || t.value, t);
+  if(t.tagName === "INPUT" && t.type === "file" && (t.getAttribute("data-do") === "upsheet" || t.getAttribute("data-do") === "mcfile")){
+    act(t.getAttribute("data-do"), t.getAttribute("data-v") || t.value, t);
   }
 });
 document.addEventListener("keydown", function(e){
@@ -7025,9 +7086,9 @@ document.addEventListener("keydown", function(e){
     S.palette = true; S.palq = ""; S.palix = 0; render(); return;
   }
   if(e.key === "Escape"){
-    if(S.palette){ S.palette = false; render(); return; }
-    if(S.modal){ S.modal = null; render(); return; }
-    if(S.drawer){ S.drawer = null; render(); return; }
+    if(S.palette){ S.palette = false; S._palKeep = false; render(); return; }
+    if(S.modal){ S.modal = null; S._modalKeep = false; render(); return; }
+    if(S.drawer){ S.drawer = null; S._drawerKeep = false; render(); return; }
     if(S.editField){ S.editField = null; render(); }
     var sl = document.querySelector(".slash");
     if(sl) sl.remove();
@@ -7640,7 +7701,7 @@ function act(d, v, el){
     S.screen = "composer"; render(); return;
   }
   if(d === "go"){ S.route = v; S.sub = null; S.editField = null; render(); window.scrollTo(0,0); return; }
-  if(d === "open"){ S.route = "agents"; S.sub = v; S.tab.agent = "script"; S.drawer = null; render(); window.scrollTo(0,0); return; }
+  if(d === "open"){ S.route = "agents"; S.sub = v; S.tab.agent = "script"; S.drawer = null; S._drawerKeep = false; render(); window.scrollTo(0,0); return; }
   if(d === "opencamp"){ S.route = "campaigns"; S.sub = v; render(); window.scrollTo(0,0); return; }
   if(d === "newagent"){
     if(!canEditAgents()){ toast("Your role cannot create agents.", "bad"); return; }
@@ -7651,7 +7712,9 @@ function act(d, v, el){
   if(d === "toast"){ toast(v); return; }
   if(d === "theme"){ S.theme = v; persistTheme(); render(); return; }
   if(d === "palette" || d === "closepal"){
-    S.palette = d === "palette"; S.palq = ""; S.palix = 0; render(); return;
+    S.palette = d === "palette";
+    if(!S.palette){ S._palKeep = false; S._palCaret = null; }
+    S.palq = ""; S.palix = 0; render(); return;
   }
   if(d === "palgo"){
     S.palette = false;
@@ -7927,7 +7990,7 @@ function act(d, v, el){
     toast("Playing this block.");
     return;
   }
-  if(d === "factsheet"){ S.modal = { k:"facts", agentId:v || S.sub }; render(); return; }
+  if(d === "factsheet"){ S.modal = { k:"facts", agentId:v || S.sub }; S._modalKeep = false; render(); return; }
   if(d === "usefacts"){
     var af = agentById(S.modal.agentId || S.sub);
     af.f.facts = factsLines(af).join(" ");
@@ -8001,9 +8064,9 @@ function act(d, v, el){
   if(d === "openblock"){
     var bl = null;
     DB.blocks.forEach(function(x){ if(x.id === v) bl = x; });
-    S.drawer = { k:"block", block:bl }; render(); return;
+    S.drawer = { k:"block", block:bl }; S._drawerKeep = false; render(); return;
   }
-  if(d === "showqa"){ S.drawer = { k:"qa", qa:agentById(v).qa }; render(); return; }
+  if(d === "showqa"){ S.drawer = { k:"qa", qa:agentById(v).qa }; S._drawerKeep = false; render(); return; }
   if(d === "rename"){
     var a3 = agentById(S.sub), nn = val("aname");
     if(nn){ a3.name = nn; render(); toast("Renamed.", "ok"); }
@@ -8081,17 +8144,24 @@ function act(d, v, el){
     copyText(["phone"].concat(a10.ins.map(function(x){ return x.key; })).join(","));
     toast("Column headings copied.", "ok"); return;
   }
-  if(d === "agentmenu"){ S.modal = { k:"menu", agentId:v }; render(); return; }
+  if(d === "agentmenu"){ S.modal = { k:"menu", agentId:v }; S._modalKeep = false; render(); return; }
 
   /* ---------- test call ---------- */
   if(d === "testcall"){
     S.modal = { k:"test", phase:"pick", agentId:v || S.sub, numId:(DB.testNums[0] ? DB.testNums[0].id : null) };
+    S._modalKeep = false;
     render(); return;
   }
-  if(d === "gotest"){ S.modal = null; S.route = "settings"; S.tab.set = "test"; S.sub = null; render(); return; }
+  if(d === "gotest"){ S.modal = null; S._modalKeep = false; S.route = "settings"; S.tab.set = "test"; S.sub = null; render(); return; }
   if(d === "mtest"){
     var m = S.modal;
-    if(v && v.indexOf("num:") === 0){ m.numId = v.slice(4); render(); return; }
+    if(v && v.indexOf("num:") === 0){
+      m.numId = v.slice(4);
+      patchModalOpts("mtest", "num:" + m.numId);
+      var ringBtn = document.querySelector('.mod [data-do="mtest"][data-v="ring"]');
+      if(ringBtn) ringBtn.removeAttribute("disabled");
+      return;
+    }
     if(v === "ring" || v === "again"){
       var tn = DB.testNums.filter(function(x){ return x.id === m.numId; })[0];
       m.phase = "ring"; m.numLabel = tn ? tn.num : ""; render();
@@ -8114,21 +8184,37 @@ function act(d, v, el){
     var aid0 = v || S.dailyAg || (DB.agents[0] ? DB.agents[0].id : null);
     var ag0 = agentById(aid0);
     S.modal = { k:"camp", step: (v && ag0 && ag0.status === "live") ? 1 : 0, agentId: aid0 };
+    S._modalKeep = false;
     if(ag0){ ensureIO(ag0); S.modal.csvCols = sheetHeaders(ag0).join(","); }
     render(); return;
   }
   if(d === "mcamp"){
     var mc = S.modal;
-    if(v.indexOf("agent:") === 0){ mc.agentId = v.slice(6); render(); return; }
+    if(!mc || mc.k !== "camp") return;
+    if(v.indexOf("agent:") === 0){
+      mc.agentId = v.slice(6);
+      patchModalOpts("mcamp", "agent:" + mc.agentId);
+      var nextBtn = document.querySelector('.mod [data-do="mcamp"][data-v="next"]');
+      if(nextBtn) nextBtn.removeAttribute("disabled");
+      return;
+    }
     if(v === "next"){
       var ag2 = agentById(mc.agentId);
+      if(!ag2){ toast("Pick an agent.", "bad"); return; }
       if(ag2.status !== "live"){ toast("Publish " + ag2.name + " first. Drafts cannot dial.", "bad"); return; }
       mc.step = 1; render(); return;
     }
     if(v === "back"){ mc.step = Math.max(0, mc.step - 1); render(); return; }
     if(v === "gate"){
-      mc.name = val("mcname") || "Campaign";
-      mc.count = Math.max(10, Math.min(200000, parseInt(val("mccount"),10) || 2500));
+      if(featOn("excel_templates") && !mc.fileName){
+        toast("Upload today’s contact list first.", "bad"); return;
+      }
+      mc.name = val("mcname") || mc.name || "Campaign";
+      if(!mc.fileName){
+        mc.count = Math.max(10, Math.min(200000, parseInt(val("mccount"),10) || mc.count || 2500));
+      } else {
+        mc.count = Math.max(1, parseInt(mc.count,10) || 1);
+      }
       mc.csvCols = val("mccols") || mc.csvCols;
       var ag3 = agentById(mc.agentId); ensureIO(ag3);
       mc.gate = runGate(mc.count, ag3.cls);
@@ -8149,27 +8235,61 @@ function act(d, v, el){
       (function tickBoard(){
         if(!S.modal || S.modal.k !== "camp" || S.modal.step !== 2) return;
         if(bi < mc.board.length){
-          mc.board[bi].on = true; bi++; render();
-          setTimeout(tickBoard, 90);
+          mc.board[bi].on = true; bi++;
+          patchCampBoard(mc);
+          setTimeout(tickBoard, 110);
         } else {
-          mc.boardDone = true; render();
+          mc.boardDone = true;
+          patchCampBoard(mc);
         }
       })();
       return;
     }
     if(v === "receipt"){ mc.step = 3; render(); return; }
     if(v === "launch"){
-      var ag4 = agentById(mc.agentId);
+      if(!mc.gate){ toast("Check the list first.", "bad"); return; }
       var kept = mc.gate.total - mc.gate.dnd - mc.gate.dupe - mc.gate.bad - mc.gate.blocked;
       var camp = { id:nid("c"), name:mc.name, agentId:mc.agentId, status:"running",
         total:kept, done:0, answered:0, won:0, results:{}, gate:mc.gate, started:new Date() };
       DB.campaigns.unshift(camp);
       logIt("Campaign started", camp.name + ", " + num(kept) + " numbers after the gate");
-      S.modal = null; S.route = "campaigns"; S.sub = camp.id; render();
+      S.modal = null; S._modalKeep = false; S.route = "campaigns"; S.sub = camp.id; render();
       toast("Calling started — " + num(kept) + " calls will go out.", "ok");
       runCampaign(camp);
       return;
     }
+  }
+  if(d === "mcfile"){
+    var mf = S.modal;
+    if(!mf || mf.k !== "camp") return;
+    var fileM = el && el.files && el.files[0];
+    if(!fileM){ toast("Choose a file.", "bad"); return; }
+    function applyMcFile(cols, count, name){
+      mf.fileName = name;
+      mf.count = Math.max(1, count || 1);
+      mf.csvCols = cols.join(",");
+      mf.name = mf.name || ((agentById(mf.agentId) || {}).domainLabel || "Campaign") + " · today";
+      render();
+      toast("Loaded " + name + " · " + num(mf.count) + " contacts.");
+    }
+    if(typeof FileReader !== "undefined"){
+      var readerM = new FileReader();
+      readerM.onload = function(){
+        var text = String(readerM.result || "");
+        var lines = text.split(/\r?\n/).filter(function(x){ return x.trim(); });
+        var cols = (lines[0] || "phone").split(",").map(function(x){ return x.trim().replace(/^"|"$/g,""); });
+        if(cols.indexOf("phone") < 0) cols.unshift("phone");
+        applyMcFile(cols, Math.max(1, lines.length - 1), fileM.name);
+      };
+      readerM.onerror = function(){
+        var agM = agentById(mf.agentId);
+        applyMcFile(agM ? sheetHeaders(agM) : ["phone"], 2500, fileM.name);
+      };
+      readerM.readAsText(fileM);
+      return;
+    }
+    applyMcFile(["phone"], 2500, fileM.name);
+    return;
   }
   if(d === "pausecamp"){
     var pc = campById(v);
@@ -8201,16 +8321,17 @@ function act(d, v, el){
     function openMapped(cols, count){
       ensureIO(agU);
       S.modal = {
-        k:"camp", step:1, agentId:agU.id, name:agU.domainLabel + " list",
+        k:"camp", step:1, agentId:agU.id, name:agU.domainLabel + " · today",
         csvCols: cols.join(","), count: count || 2500, map:{},
-        series: agU.series, window: agU.window
+        series: agU.series, window: agU.window, fileName: fname
       };
+      S._modalKeep = false;
       (agU.ins||[]).forEach(function(inp){
         var hit = cols.filter(function(c){ return c.trim().toLowerCase() === inp.key.toLowerCase(); })[0];
         S.modal.map[inp.key] = hit ? hit.trim() : (cols[0]||"phone");
       });
       render();
-      toast("Loaded " + fname + " · " + cols.length + " columns mapped.");
+      toast("Loaded " + fname + " · " + num(S.modal.count) + " contacts.");
     }
     if(file && typeof FileReader !== "undefined"){
       var reader = new FileReader();
@@ -8221,10 +8342,11 @@ function act(d, v, el){
         if(cols.indexOf("phone") < 0) cols.unshift("phone");
         openMapped(cols, Math.max(1, lines.length - 1));
       };
-      reader.onerror = function(){ openMapped(sheetHeaders(agU), 2500); };
+      reader.onerror = function(){ toast("Could not read that file. Try CSV.", "bad"); };
       reader.readAsText(file);
       return;
     }
+    if(!file){ toast("Choose a contact list file.", "bad"); return; }
     openMapped(sheetHeaders(agU), 2500); return;
   }
   if(d === "addcol"){
@@ -8291,7 +8413,7 @@ function act(d, v, el){
   }
   if(d === "opencall"){
     var cl = callById(v);
-    S.drawer = { k:"call", call:cl }; render(); return;
+    S.drawer = { k:"call", call:cl }; S._drawerKeep = false; render(); return;
   }
   if(d === "playrec"){
     var pc = callById(v);
@@ -8304,8 +8426,9 @@ function act(d, v, el){
     S.playRec = { callId:v, idx:0, timer:null };
     function tickRec(){
       if(!S.playRec || S.playRec.callId !== v) return;
-      render();
       var call = callById(v);
+      if(document.querySelector(".drw .rec-bar")) patchPlayRec();
+      else render();
       if(!call || S.playRec.idx >= call.script.length - 1){
         clearTimeout(S.playRec.timer); S.playRec = null; render(); toast("Recording finished."); return;
       }
@@ -8323,6 +8446,7 @@ function act(d, v, el){
     var hcall = callById(hp[0]), hiss = findIssue(hp[0], hp[1]);
     if(!hcall || !hiss){ toast("Could not open that issue.", "bad"); return; }
     S.modal = { k:"learn", agentId:hcall.agentId, callId:hcall.id, issueId:hiss.id, issue:hiss };
+    S._modalKeep = false;
     render(); return;
   }
   if(d === "ignoreissue"){
@@ -8389,8 +8513,8 @@ function act(d, v, el){
   }
 
   /* ---------- overlays ---------- */
-  if(d === "closedrw"){ S.drawer = null; render(); return; }
-  if(d === "closemod"){ S.modal = null; render(); return; }
+  if(d === "closedrw"){ S.drawer = null; S._drawerKeep = false; render(); return; }
+  if(d === "closemod"){ S.modal = null; S._modalKeep = false; render(); return; }
 }
 
 function copyText(t){
@@ -8693,8 +8817,55 @@ function runCampaign(camp){
   }, 2800);
 }
 
+function patchCampBoard(mc){
+  if(!mc || !mc.board) return;
+  var root = document.querySelector(".mod .board");
+  if(!root){ render(); return; }
+  var cks = root.querySelectorAll(".ck");
+  mc.board.forEach(function(ck, i){
+    if(!cks[i]) return;
+    if(ck.on) cks[i].classList.add("on");
+    else cks[i].classList.remove("on");
+    if(ck.refuse) cks[i].classList.add("refuse");
+  });
+  var btn = document.querySelector('.mod [data-do="mcamp"][data-v="receipt"]');
+  if(btn){
+    if(mc.boardDone) btn.removeAttribute("disabled");
+    else btn.setAttribute("disabled", "disabled");
+  }
+}
+function patchModalOpts(doName, selectedV){
+  var root = document.querySelector(".mod");
+  if(!root){ render(); return; }
+  var opts = root.querySelectorAll('[data-do="' + doName + '"].opt');
+  if(!opts.length) opts = root.querySelectorAll('[data-do="' + doName + '"]');
+  opts.forEach(function(el){
+    var vv = el.getAttribute("data-v") || "";
+    if(vv === "next" || vv === "ring" || vv === "again" || vv === "gate" || vv === "back" || vv === "receipt" || vv === "launch") return;
+    if(vv === selectedV) el.classList.add("on");
+    else el.classList.remove("on");
+  });
+}
+function patchPlayRec(){
+  var pr = S.playRec; if(!pr) return;
+  var call = callById(pr.callId); if(!call) return;
+  var bar = document.querySelector(".drw .rec-bar");
+  if(!bar){ render(); return; }
+  var pctPlay = Math.min(100, Math.round(((pr.idx||0)+1) / Math.max(1,(call.script||[]).length) * 100));
+  bar.classList.add("playing");
+  var scrub = bar.querySelector(".scrub i");
+  if(scrub) scrub.style.width = pctPlay + "%";
+  var faint = bar.querySelector(".faint");
+  if(faint) faint.textContent = "Line " + ((pr.idx||0)+1) + "/" + (call.script||[]).length;
+  var btn = bar.querySelector('[data-do="playrec"]');
+  if(btn) btn.textContent = "Pause";
+  var lines = document.querySelectorAll(".drw .tr");
+  lines.forEach(function(ln, i){
+    if(i === pr.idx) ln.classList.add("live");
+    else ln.classList.remove("live");
+  });
+}
 function renderIfVisible(campId){
-  /* Legacy hook — live campaigns patch the DOM; do not rebuild the shell. */
   var camp = campById(campId);
   if(camp) patchLiveCampaign(camp);
 }
