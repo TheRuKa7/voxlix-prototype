@@ -1781,7 +1781,7 @@ var S = {
   tenantPageSize:25,
   plan:"solo",           /* onboarding plan pick: solo | team */
   debugOpen:false,       /* prototype debugger panel */
-  calc:{ mode:"manual", step:0, answers:{}, volume:10000, talkSecs:90, clis:2, series:"1601", planTier:"growth", vertical:"b2b", addons:[], contact:"" },
+  calc:{ mode:"manual", step:0, answers:{}, volume:10000, talkSecs:90, clis:2, series:"1601", planTier:"pro", vertical:"b2b", addons:[], contact:"", seats:5 },
   quoteView:null,        /* ops quote detail id */
   aqRunning:null,        /* agent id while Auto QA animates */
   aqFilt:"open",         /* Auto QA issue filter */
@@ -1867,47 +1867,65 @@ var OPS = {
   ],
   addons:[
     { id:"addon_whatsapp", name:"WhatsApp", kind:"addon",
-      desc:"Send follow-ups and confirmations on WhatsApp after a call",
-      defaultOn:false, configKey:"whatsapp", requestable:true, priceInr:4999, priceUnit:"mo" },
+      desc:"Send follow-ups and confirmations on WhatsApp after a call (1 number included on paid plans)",
+      defaultOn:false, configKey:"whatsapp", requestable:true, priceInr:2999, priceUnit:"mo",
+      includedIn:["pro","ultimate","pro_ent","ult_ent"] },
     { id:"addon_api", name:"Public API", kind:"addon",
       desc:"REST API to create campaigns, pull calls, and push lists",
-      defaultOn:false, configKey:"api", requestable:true, priceInr:9999, priceUnit:"mo" },
+      defaultOn:false, configKey:"api", requestable:true, priceInr:7999, priceUnit:"mo",
+      includedIn:["ultimate","pro_ent","ult_ent"] },
     { id:"addon_mcp", name:"MCP server", kind:"addon",
       desc:"Model Context Protocol tools for the tenant's own agents and IDE",
-      defaultOn:false, configKey:"mcp", requestable:true, priceInr:7999, priceUnit:"mo" },
+      defaultOn:false, configKey:"mcp", requestable:true, priceInr:5999, priceUnit:"mo",
+      includedIn:["ultimate","ult_ent"] },
     { id:"addon_webhooks", name:"Webhooks", kind:"addon",
-      desc:"Push outcomes, outputs, and events to any HTTPS endpoint",
-      defaultOn:false, configKey:"webhooks", requestable:true, priceInr:2999, priceUnit:"mo" },
+      desc:"Push outcomes, outputs, and events to any HTTPS endpoint (1 endpoint included on paid plans)",
+      defaultOn:false, configKey:"webhooks", requestable:true, priceInr:1999, priceUnit:"mo",
+      includedIn:["pro","ultimate","pro_ent","ult_ent"] },
     { id:"addon_crm", name:"CRM sync", kind:"addon",
       desc:"Two-way sync with Salesforce, HubSpot, Zoho, or custom CRM",
-      defaultOn:false, configKey:"crm", requestable:true, priceInr:14999, priceUnit:"mo" },
+      defaultOn:false, configKey:"crm", requestable:true, priceInr:9999, priceUnit:"mo",
+      includedIn:["pro_ent","ult_ent"] },
     { id:"addon_compliance", name:"Compliance pack", kind:"addon",
       desc:"Extra audit exports, consent packs, and regulator-ready reports",
-      defaultOn:false, configKey:"compliance", requestable:true, priceInr:19999, priceUnit:"mo" },
+      defaultOn:false, configKey:"compliance", requestable:true, priceInr:14999, priceUnit:"mo",
+      includedIn:["pro_ent","ult_ent"] },
     { id:"addon_tools", name:"Custom tools", kind:"addon",
       desc:"OpenAPI / function tools the agent can call mid-conversation",
-      defaultOn:false, configKey:"tools", requestable:true, priceInr:8999, priceUnit:"mo" },
-    { id:"addon_knowledge", name:"Knowledge base", kind:"addon",
-      desc:"Attach files and FAQs the agent may retrieve on the call",
-      defaultOn:false, configKey:"knowledge", requestable:true, priceInr:5999, priceUnit:"mo" },
+      defaultOn:false, configKey:"tools", requestable:true, priceInr:6999, priceUnit:"mo",
+      includedIn:["ultimate","ult_ent"] },
+    { id:"addon_knowledge", name:"Knowledge overage", kind:"addon",
+      desc:"Extra knowledge capacity beyond plan soft limits",
+      defaultOn:false, configKey:"knowledge", requestable:true, priceInr:4999, priceUnit:"mo",
+      includedIn:[] },
     { id:"addon_byok", name:"Bring your own keys", kind:"addon",
       desc:"Use your own LLM, STT, TTS, or telephony credentials",
-      defaultOn:false, configKey:"byok", requestable:true, priceInr:24999, priceUnit:"mo" },
+      defaultOn:false, configKey:"byok", requestable:true, priceInr:19999, priceUnit:"mo",
+      includedIn:["ultimate","ult_ent"] },
     { id:"addon_evals", name:"Evals & test suites", kind:"addon",
-      desc:"Regression packs and quality gates before publish",
-      defaultOn:false, configKey:"evals", requestable:true, priceInr:6999, priceUnit:"mo" },
+      desc:"Regression packs and quality gates before publish (also in Quality pack)",
+      defaultOn:false, configKey:"evals", requestable:true, priceInr:6999, priceUnit:"mo",
+      includedIn:["ultimate","pro_ent","ult_ent"] },
     { id:"addon_observability", name:"Observability", kind:"addon",
-      desc:"Call traces, webhook replay, and provider latency",
-      defaultOn:false, configKey:"observability", requestable:true, priceInr:7999, priceUnit:"mo" },
+      desc:"Call traces, webhook replay, and provider latency (also in Quality pack)",
+      defaultOn:false, configKey:"observability", requestable:true, priceInr:7999, priceUnit:"mo",
+      includedIn:["ultimate","pro_ent","ult_ent"] },
     { id:"addon_staging", name:"Staging environment", kind:"addon",
-      desc:"Non-production dials that never touch live lists",
-      defaultOn:false, configKey:"staging", requestable:true, priceInr:4999, priceUnit:"mo" },
+      desc:"Non-production dials that never touch live lists (also in Quality pack)",
+      defaultOn:false, configKey:"staging", requestable:true, priceInr:4999, priceUnit:"mo",
+      includedIn:["ultimate","pro_ent","ult_ent"] },
+    { id:"addon_quality_pack", name:"Quality pack", kind:"addon",
+      desc:"Bundle: evals, observability, and staging",
+      defaultOn:false, configKey:"quality_pack", requestable:true, priceInr:12999, priceUnit:"mo",
+      includedIn:["ultimate","pro_ent","ult_ent"], bundleOf:["addon_evals","addon_observability","addon_staging"] },
     { id:"addon_advanced_models", name:"Runtime studio", kind:"addon",
       desc:"Customer access to STT/LLM/TTS stack, presets, and cost/latency controls (Ops always has this)",
-      defaultOn:false, configKey:"advanced_models", requestable:true, priceInr:12999, priceUnit:"mo" },
+      defaultOn:false, configKey:"advanced_models", requestable:true, priceInr:9999, priceUnit:"mo",
+      includedIn:["ultimate","ult_ent"] },
     { id:"addon_auto_qa", name:"Auto QA", kind:"addon",
       desc:"Automated tests, AI issue detection, block-level suggested fixes with version history",
-      defaultOn:false, configKey:"auto_qa", requestable:true, priceInr:9999, priceUnit:"mo" }
+      defaultOn:false, configKey:"auto_qa", requestable:true, priceInr:7999, priceUnit:"mo",
+      includedIn:["pro_ent","ult_ent"] }
   ],
   tenants:[],
   flags:[],
@@ -2252,7 +2270,7 @@ function seedOps(){
       credentials:[{ id:"c1", kind:"telephony", name:"Exotel · shared", hint:"exo_••••" }],
       custom:["Collections Hindi-first", "Promise date as output"],
       issues:1, lastActive:new Date(Date.now()-1000*60*12) },
-    { id:"tn2", name:"Moglix Marketplace", plan:"growth", sector:"ecommerce", status:"watch",
+    { id:"tn2", name:"Moglix Marketplace", plan:"pro", sector:"ecommerce", status:"watch",
       signedAt:new Date(Date.now()-1000*60*60*24*210), settingsMode:"company",
       users:18, agents:6, minsUsed:4120, minsCap:8000, callsToday:890, answerRate:58,
       features:feats({
@@ -2284,7 +2302,7 @@ function seedOps(){
       ],
       custom:["Post-PO acceptance pack", "SAP webhook"],
       issues:2, lastActive:new Date(Date.now()-1000*60*4) },
-    { id:"tn3", name:"Reliance Retail Ops", plan:"enterprise", sector:"retail", status:"healthy",
+    { id:"tn3", name:"Reliance Retail Ops", plan:"pro_ent", sector:"retail", status:"healthy",
       signedAt:new Date(Date.now()-1000*60*60*24*400), settingsMode:"agent",
       users:42, agents:14, minsUsed:18200, minsCap:50000, callsToday:2400, answerRate:71,
       features:feats({
@@ -2320,7 +2338,7 @@ function seedOps(){
       ],
       custom:["RFx quote reminder", "Dedicated 1601 series"],
       issues:0, lastActive:new Date(Date.now()-1000*60*2) },
-    { id:"tn4", name:"Plant Healthcare", plan:"growth", sector:"healthcare", status:"risk",
+    { id:"tn4", name:"Plant Healthcare", plan:"pro", sector:"healthcare", status:"risk",
       signedAt:new Date(Date.now()-1000*60*60*24*120), settingsMode:"company",
       users:9, agents:3, minsUsed:7900, minsCap:8000, callsToday:310, answerRate:49,
       features:feats({
@@ -2356,7 +2374,7 @@ function seedOps(){
 
   if(OPS.tenants.length < 40){
     var sectors = ["b2b","retail","logistics","healthcare","ecommerce"];
-    var plans = ["trial","growth","enterprise"];
+    var plans = ["trial","pro","ultimate","pro_ent","ult_ent"];
     var statuses = ["healthy","healthy","healthy","watch","risk"];
     for(var si=OPS.tenants.length; si<48; si++){
       OPS.tenants.push({
@@ -2435,8 +2453,8 @@ function seedOps(){
   ];
   OPS.quotes = [
     { id:"q_seed1", source:"customer", tenantId:"tn2", contact:"ops@moglix.com",
-      inputs:{ volume:40000, talkSecs:95, clis:6, series:"1601", planTier:"growth", vertical:"delivery", addons:["addon_whatsapp","addon_webhooks"] },
-      estimate:{ volume:40000, talkSecs:95, mrr:14999, expectedRevenue:2016000, margin:2001001, telephony:209000, minutes:63333, setup:15000, year1:194988, lineItems:[{label:"Plan · growth",amount:14999},{label:"Telephony",amount:209000},{label:"WhatsApp",amount:4999},{label:"Webhooks",amount:2999}] },
+      inputs:{ volume:40000, talkSecs:95, clis:6, series:"1601", planTier:"pro", vertical:"delivery", addons:["addon_auto_qa"], seats:5 },
+      estimate:null,
       status:"pending", at:new Date(Date.now()-1000*60*180), discount:0, note:"" }
   ];
   OPS.tenants.forEach(function(t){
@@ -2532,7 +2550,7 @@ function viewDebugMenu(){
   h += '</div></div>';
 
   h += '<div class="dbg-sec"><div class="k">Org commercial plan</div><div class="row gap6">';
-  [["trial","Trial"],["growth","Growth"],["enterprise","Enterprise"]].forEach(function(p){
+  [["trial","Trial"],["pro","Pro"],["ultimate","Ultimate"],["pro_ent","Pro Ent"],["ult_ent","Ult Ent"]].forEach(function(p){
     h += '<button class="chip' + (orgPlan===p[0]?" on":"") + '" data-do="dbgOrgPlan" data-v="' + p[0] + '">' + p[1] + '</button>';
   });
   h += '</div></div>';
@@ -5215,8 +5233,40 @@ var AUTO_QA_SCENARIOS = [
 ];
 
 var ROI_VALUE = { collections:850, delivery:120, appointments:400, leads:300, rfx:600, default:250 };
-var PLAN_BASE = { trial:0, starter:4999, growth:14999, scale:39999 };
+/* Commercial grid — see 31-cogs-margins-packaging.md */
+var PLAN_DEF = {
+  trial:{ id:"trial", label:"Free trial", fee:0, included:500, overageInr:0, seatFee:0, defaultSeats:1, usage:"none", minFloor:0, supportInr:0 },
+  pro:{ id:"pro", label:"Pro", fee:14999, included:5000, overageInr:6, seatFee:0, defaultSeats:0, usage:"overage", minFloor:0, supportInr:8000, feeFloor:11999 },
+  ultimate:{ id:"ultimate", label:"Ultimate", fee:34999, included:2000, overageInr:6, seatFee:0, defaultSeats:0, usage:"all_talk", minFloor:2000, supportInr:18000, feeFloor:29999 },
+  pro_ent:{ id:"pro_ent", label:"Pro Enterprise", fee:0, included:40000, overageInr:4.5, seatFee:4999, defaultSeats:5, usage:"committed", minFloor:40000, supportInr:40000, feeFloor:0 },
+  ult_ent:{ id:"ult_ent", label:"Ultimate Enterprise", fee:34999, included:40000, overageInr:5, seatFee:7999, defaultSeats:5, usage:"committed", minFloor:40000, supportInr:40000, feeFloor:29999 }
+};
+var PLAN_BASE = { trial:0, pro:14999, ultimate:34999, pro_ent:0, ult_ent:34999, starter:14999, growth:14999, scale:34999, enterprise:0 };
 var SERIES_RATE = { "140":0.045, "1600":0.055, "1601":0.07 }; /* INR per talk-second approx */
+var MARGIN_FLOORS = { usagePct:45, entPct:35, proIncludedPct:0 };
+var INFRA_INR_PER_MIN = 0.15;
+var COMPLIANCE_INR_PER_MIN = 0.03;
+var ENG_INR_PER_MIN = 0.08;
+var GST_FRICTION = 0.02;
+
+function normalizePlan(id){
+  var map = { starter:"pro", growth:"pro", scale:"ultimate", enterprise:"pro_ent", solo:"pro", team:"pro" };
+  var n = map[id] || id || "pro";
+  return PLAN_DEF[n] ? n : "pro";
+}
+function planMeta(id){ return PLAN_DEF[normalizePlan(id)] || PLAN_DEF.pro; }
+function planLabel(id){ return planMeta(id).label; }
+function addonIncludedIn(ad, planTier){
+  if(!ad) return false;
+  var tier = normalizePlan(planTier);
+  return (ad.includedIn || []).indexOf(tier) >= 0;
+}
+function planMinsCap(id){
+  var m = planMeta(id);
+  if(m.id === "trial") return 500;
+  if(m.usage === "committed") return m.minFloor || 40000;
+  return m.included || 5000;
+}
 
 function ensureBlockVersions(b){
   if(!b) return b;
@@ -5430,54 +5480,149 @@ function quoteEngine(input){
   var talkSecs = Math.max(15, +input.talkSecs || 90);
   var clis = Math.max(1, +input.clis || 1);
   var series = input.series || "1601";
-  var planTier = input.planTier || "growth";
+  var planTier = normalizePlan(input.planTier || "pro");
+  var meta = planMeta(planTier);
   var addons = input.addons || [];
   var vertical = input.vertical || "b2b";
+  var seats = Math.max(meta.defaultSeats || 0, +input.seats || meta.defaultSeats || 0);
 
-  var planFee = PLAN_BASE[planTier] != null ? PLAN_BASE[planTier] : PLAN_BASE.growth;
+  var planFee = meta.fee || 0;
+  var seatFee = Math.round((meta.seatFee || 0) * seats);
   var perSec = SERIES_RATE[series] || SERIES_RATE["1601"];
   var minutes = Math.round(volume * talkSecs / 60);
-  var telephony = Math.round(volume * talkSecs * perSec);
+  var telephonyCogs = Math.round(volume * talkSecs * perSec);
+
+  var usageFee = 0;
+  var usageLabel = "Usage";
+  if(meta.usage === "overage"){
+    var over = Math.max(0, minutes - (meta.included || 0));
+    usageFee = Math.round(over * (meta.overageInr || 0));
+    usageLabel = "Overage · " + over + " min @ ₹" + meta.overageInr;
+  } else if(meta.usage === "all_talk"){
+    var billMin = Math.max(minutes, meta.minFloor || 0);
+    usageFee = Math.round(billMin * (meta.overageInr || 0));
+    usageLabel = "Usage · " + billMin + " min @ ₹" + meta.overageInr;
+  } else if(meta.usage === "committed"){
+    var commitMin = Math.max(minutes, meta.minFloor || meta.included || 0);
+    usageFee = Math.round(commitMin * (meta.overageInr || 0));
+    usageLabel = "Committed · " + commitMin + " min @ ₹" + meta.overageInr;
+  }
+
   var addonRows = [];
   var addonSum = 0;
+  var includedRows = [];
   addons.forEach(function(id){
     var ad = catalogById(id);
     if(!ad) return;
+    if(addonIncludedIn(ad, planTier)){
+      includedRows.push({ id:id, name:ad.name, amount:0 });
+      return;
+    }
     var p = ad.priceInr || 0;
     addonSum += p;
     addonRows.push({ id:id, name:ad.name, amount:p });
   });
-  var mrr = planFee + addonSum + telephony;
+  /* Auto-credit included SKUs as ₹0 line visibility when not toggled */
+  (OPS.addons || []).forEach(function(ad){
+    if(!addonIncludedIn(ad, planTier)) return;
+    if(addons.indexOf(ad.id) >= 0) return;
+    if(includedRows.some(function(r){ return r.id === ad.id; })) return;
+    if(ad.id === "addon_evals" || ad.id === "addon_observability" || ad.id === "addon_staging") return;
+    includedRows.push({ id:ad.id, name:ad.name, amount:0 });
+  });
+
+  var mrr = planFee + seatFee + addonSum + usageFee;
   var setup = planTier === "trial" ? 0 : 15000;
   var year1 = mrr * 12 + setup;
   var vpc = ROI_VALUE[vertical] || ROI_VALUE.default;
   var connectRate = 0.42;
   var expectedRevenue = Math.round(volume * connectRate * vpc);
-  var margin = expectedRevenue - mrr;
-  var lineItems = [
-    { label:"Plan · " + planTier, amount:planFee },
-    { label:"Telephony · " + series + " · ~" + minutes + " min", amount:telephony }
-  ].concat(addonRows.map(function(r){ return { label:r.name, amount:r.amount }; }));
+  var customerValueGap = expectedRevenue - mrr;
+
+  /* Variable COGS: telephony + AI (stack, no tel/infra) + infra */
+  var stack = null;
+  try {
+    var scIn = ensureStackCost();
+    stack = internalCostEngine({
+      sttId:scIn.sttId, llmId:scIn.llmId, ttsId:scIn.ttsId,
+      callMin: talkSecs / 60, agentShare:scIn.agentShare, turnsPerMin:scIn.turnsPerMin,
+      wordsPerMin:scIn.wordsPerMin, inTok:scIn.inTok, outTok:scIn.outTok, cacheHit:scIn.cacheHit,
+      monthlyCalls: volume, usdInr:scIn.usdInr, telUsdPerMin:0, includeTel:false,
+      useIndiaTel:false, infraInrPerMin:0, includeEffort:false, skipSell:true
+    });
+  } catch(e){ stack = null; }
+  var aiCogs = stack ? Math.round(stack.monthlyInr) : Math.round(minutes * 1.8);
+  var infraCogs = Math.round(minutes * INFRA_INR_PER_MIN);
+  var variableCogs = telephonyCogs + aiCogs + infraCogs;
+  var grossMargin = mrr - variableCogs;
+  var marginPct = mrr > 0 ? Math.round(1000 * grossMargin / mrr) / 10 : 0;
+
+  var opexSupport = meta.supportInr || 0;
+  var opexCompliance = Math.round(minutes * COMPLIANCE_INR_PER_MIN);
+  var opexEng = Math.round(minutes * ENG_INR_PER_MIN);
+  var opexFriction = Math.round(mrr * GST_FRICTION);
+  var opexTotal = opexSupport + opexCompliance + opexEng + opexFriction;
+  var contribution = grossMargin - opexTotal;
+  var contributionPct = mrr > 0 ? Math.round(1000 * contribution / mrr) / 10 : 0;
+
+  var lineItems = [];
+  if(planFee) lineItems.push({ label:"Plan · " + meta.label, amount:planFee });
+  if(seatFee) lineItems.push({ label:"Seats · " + seats + " × " + inr(meta.seatFee), amount:seatFee });
+  if(usageFee) lineItems.push({ label:usageLabel, amount:usageFee });
+  addonRows.forEach(function(r){ lineItems.push({ label:r.name, amount:r.amount }); });
+  includedRows.slice(0, 6).forEach(function(r){ lineItems.push({ label:r.name + " · In plan", amount:0 }); });
   if(setup) lineItems.push({ label:"Setup (one-time)", amount:setup });
+
+  var floor = marginFloorFor(planTier, minutes, meta);
+  var floorBreached = marginPct < floor.minPct || (meta.feeFloor && planFee && (planFee - (input.discount||0)) < meta.feeFloor && planTier === "pro");
+
   return {
-    addons:addonRows, telephony:telephony, minutes:minutes, mrr:mrr, setup:setup,
-    year1:year1, expectedRevenue:expectedRevenue, margin:margin, lineItems:lineItems,
-    planFee:planFee, volume:volume, talkSecs:talkSecs, clis:clis, series:series,
-    planTier:planTier, vertical:vertical
+    addons:addonRows, includedAddons:includedRows, telephony:telephonyCogs, minutes:minutes, mrr:mrr, setup:setup,
+    year1:year1, expectedRevenue:expectedRevenue, margin:customerValueGap, lineItems:lineItems,
+    planFee:planFee, seatFee:seatFee, seats:seats, usageFee:usageFee, addonSum:addonSum,
+    volume:volume, talkSecs:talkSecs, clis:clis, series:series,
+    planTier:planTier, planLabel:meta.label, vertical:vertical,
+    cogs:{ telephony:telephonyCogs, ai:aiCogs, infra:infraCogs, variable:variableCogs,
+      support:opexSupport, compliance:opexCompliance, eng:opexEng, friction:opexFriction, opex:opexTotal },
+    grossMargin:grossMargin, marginPct:marginPct, contribution:contribution, contributionPct:contributionPct,
+    floor:floor, floorBreached:!!floorBreached
   };
+}
+function marginFloorFor(planTier, minutes, meta){
+  meta = meta || planMeta(planTier);
+  if(meta.usage === "committed") return { minPct:MARGIN_FLOORS.entPct, reason:"Ent committed ≥35%" };
+  if(meta.usage === "overage" && minutes <= (meta.included||0)) return { minPct:MARGIN_FLOORS.proIncludedPct, reason:"Pro included may be thin (≥0%)" };
+  return { minPct:MARGIN_FLOORS.usagePct, reason:"Usage / overage ≥45%" };
+}
+function quoteDiscountBreaches(est, discount){
+  discount = Math.max(0, +discount || 0);
+  if(!est) return { ok:true };
+  var net = Math.max(0, (est.mrr || 0) - discount);
+  var cogs = (est.cogs && est.cogs.variable) || 0;
+  var gm = net - cogs;
+  var pct = net > 0 ? (100 * gm / net) : 0;
+  var floor = est.floor || marginFloorFor(est.planTier, est.minutes);
+  var meta = planMeta(est.planTier);
+  var feeNet = Math.max(0, (est.planFee || 0) - Math.min(discount, est.planFee || 0));
+  var reasons = [];
+  if(pct + 1e-6 < floor.minPct) reasons.push("GM " + (Math.round(pct*10)/10) + "% < floor " + floor.minPct + "% (" + floor.reason + ")");
+  if(meta.feeFloor && est.planTier === "pro" && feeNet < meta.feeFloor && discount > 0)
+    reasons.push("Pro fee below ₹" + meta.feeFloor.toLocaleString("en-IN") + " needs Ent motion");
+  return { ok:!reasons.length, net:net, gm:gm, pct:Math.round(pct*10)/10, reasons:reasons, floor:floor };
 }
 
 function ensureCalc(){
-  if(!S.calc) S.calc = { mode:"manual", step:0, answers:{}, volume:10000, talkSecs:90, clis:2, series:"1601", planTier:"growth", vertical:"b2b", addons:[], contact:"" };
+  if(!S.calc) S.calc = { mode:"manual", step:0, answers:{}, volume:10000, talkSecs:90, clis:2, series:"1601", planTier:"pro", vertical:"b2b", addons:[], contact:"", seats:5 };
+  S.calc.planTier = normalizePlan(S.calc.planTier);
   return S.calc;
 }
 
 function guidedApplyAnswers(c){
   var a = c.answers || {};
-  if(a.volume === "lt1"){ c.volume = 800; c.planTier = "starter"; }
-  else if(a.volume === "1to10"){ c.volume = 5000; c.planTier = "growth"; }
-  else if(a.volume === "10to50"){ c.volume = 25000; c.planTier = "growth"; c.clis = 4; }
-  else if(a.volume === "gt50"){ c.volume = 80000; c.planTier = "scale"; c.clis = 8; }
+  if(a.volume === "lt1"){ c.volume = 800; c.planTier = "pro"; }
+  else if(a.volume === "1to10"){ c.volume = 5000; c.planTier = "pro"; }
+  else if(a.volume === "10to50"){ c.volume = 25000; c.planTier = "pro"; c.clis = 4; }
+  else if(a.volume === "gt50"){ c.volume = 80000; c.planTier = "ultimate"; c.clis = 8; }
   if(a.vertical) c.vertical = a.vertical;
   if(a.channels === "wa"){ if(c.addons.indexOf("addon_whatsapp") < 0) c.addons.push("addon_whatsapp"); }
   if(a.compliance === "yes"){ if(c.addons.indexOf("addon_compliance") < 0) c.addons.push("addon_compliance"); }
@@ -5486,6 +5631,7 @@ function guidedApplyAnswers(c){
   if(a.talk === "short") c.talkSecs = 60;
   else if(a.talk === "med") c.talkSecs = 90;
   else if(a.talk === "long") c.talkSecs = 150;
+  c.planTier = normalizePlan(c.planTier);
 }
 
 var CALC_GUIDED = [
@@ -5506,17 +5652,20 @@ var CALC_GUIDED = [
 ];
 
 function calcEstimateHtml(est){
-  var h = '<div class="lbl">Estimate preview</div>' +
+  var h = '<div class="lbl">Estimate preview · ' + esc(est.planLabel || planLabel(est.planTier)) + '</div>' +
     '<div class="calc-live" data-calc="mrr">' + inr(est.mrr) + '<span class="unit">/mo</span></div>' +
-    '<div class="calc-cap">Not a binding quote. Ops emails commercial terms after review.</div>' +
+    '<div class="calc-cap">Not a binding quote. Gross margin uses AI + tel + infra COGS.</div>' +
     '<div class="summ mt16" style="border:0;padding:0" data-calc="lines">';
   est.lineItems.forEach(function(li){
-    h += '<div class="kv"><span class="k">' + esc(li.label) + '</span><span class="v">' + inr(li.amount) + '</span></div>';
+    h += '<div class="kv"><span class="k">' + esc(li.label) + '</span><span class="v">' + (li.amount ? inr(li.amount) : "Included") + '</span></div>';
   });
   h += '<div class="kv"><span class="k">Expected connected value</span><span class="v" data-calc="rev">' + inr(est.expectedRevenue) + '</span></div>';
-  h += '<div class="kv"><span class="k">Rough margin</span><span class="v" data-calc="margin">' + inr(est.margin) + '</span></div>';
+  h += '<div class="kv"><span class="k">Variable COGS</span><span class="v">' + inr(est.cogs && est.cogs.variable) + '</span></div>';
+  h += '<div class="kv"><span class="k">Gross margin</span><span class="v" data-calc="margin">' + inr(est.grossMargin) + ' · ' + (est.marginPct != null ? est.marginPct + "%" : "—") + '</span></div>';
+  h += '<div class="kv"><span class="k">After OpEx</span><span class="v">' + inr(est.contribution) + ' · ' + (est.contributionPct != null ? est.contributionPct + "%" : "—") + '</span></div>';
   h += '<div class="kv"><span class="k">Year-1 with setup</span><span class="v">' + inr(est.year1) + '</span></div>';
   h += '</div>';
+  if(est.floor) h += '<p class="faint mt12" style="font-size:12px;margin:0">Floor: ' + esc(est.floor.reason) + '</p>';
   return h;
 }
 
@@ -5542,6 +5691,10 @@ function syncCalcFromDom(){
   if(cli) c.clis = Math.max(1, parseInt(cli.value, 10) || 1);
   var contact = document.getElementById("calcContact");
   if(contact) c.contact = contact.value;
+  var seats = document.getElementById("calcSeats");
+  if(seats) c.seats = Math.max(5, parseInt(seats.value, 10) || 5);
+  var planEl = document.querySelector('[data-do="calcField"][data-v="planTier"]');
+  if(planEl) c.planTier = normalizePlan(planEl.value);
 }
 
 function viewCostCalc(opts){
@@ -5589,9 +5742,14 @@ function viewCostCalc(opts){
   h += '<div><div class="lbl mb8">Series</div><select class="fld" id="calcSeries" data-do="calcField" data-v="series">' +
     ["140","1600","1601"].map(function(s){ return '<option value="'+s+'"'+(c.series===s?" selected":"")+'>'+s+'</option>'; }).join("") +
     '</select></div>';
-  h += '<div><div class="lbl mb8">Plan tier</div><select class="fld" data-do="calcField" data-v="planTier">' +
-    ["trial","starter","growth","scale"].map(function(s){ return '<option value="'+s+'"'+(c.planTier===s?" selected":"")+'>'+s+'</option>'; }).join("") +
+  h += '<div><div class="lbl mb8">Plan</div><select class="fld" data-do="calcField" data-v="planTier">' +
+    [["trial","Free trial"],["pro","Pro"],["ultimate","Ultimate"],["pro_ent","Pro Enterprise"],["ult_ent","Ultimate Enterprise"]].map(function(p){
+      return '<option value="'+p[0]+'"'+(normalizePlan(c.planTier)===p[0]?" selected":"")+'>'+p[1]+'</option>';
+    }).join("") +
     '</select></div>';
+  if(normalizePlan(c.planTier) === "pro_ent" || normalizePlan(c.planTier) === "ult_ent"){
+    h += '<div><div class="lbl mb8">Seats</div><input class="fld" type="number" min="5" id="calcSeats" value="' + (c.seats || 5) + '" data-do="calcField" data-v="seats"></div>';
+  }
   h += '<div><div class="lbl mb8">Vertical</div><select class="fld" data-do="calcField" data-v="vertical">' +
     [["collections","Collections"],["delivery","Delivery"],["appointments","Appointments"],["leads","Leads"],["b2b","B2B"]].map(function(p){
       return '<option value="'+p[0]+'"'+(c.vertical===p[0]?" selected":"")+'>'+p[1]+'</option>';
@@ -5600,8 +5758,14 @@ function viewCostCalc(opts){
   h += '<div class="lbl mb8 mt16">Add-ons</div><div class="calc-addons">';
   (OPS.addons || []).forEach(function(ad){
     if(!ad.requestable) return;
+    if(ad.id === "addon_evals" || ad.id === "addon_observability" || ad.id === "addon_staging") return;
+    var incl = addonIncludedIn(ad, c.planTier);
     var on = c.addons.indexOf(ad.id) >= 0;
-    h += '<button type="button" class="btn sm' + (on?" pri":"") + '" data-do="calcToggleAd" data-v="' + ad.id + '" aria-pressed="' + on + '">' + esc(ad.name) + '</button>';
+    if(incl){
+      h += '<button type="button" class="btn sm" disabled title="Included in ' + esc(planLabel(c.planTier)) + '">' + esc(ad.name) + ' · In plan</button>';
+    } else {
+      h += '<button type="button" class="btn sm' + (on?" pri":"") + '" data-do="calcToggleAd" data-v="' + ad.id + '" aria-pressed="' + on + '">' + esc(ad.name) + '</button>';
+    }
   });
   h += '</div></div>';
 
@@ -5655,7 +5819,7 @@ function submitQuoteRequest(fromOps){
   return q;
 }
 
-function sendOpsQuote(qid){
+function sendOpsQuote(qid, force){
   var q = null;
   (OPS.quotes || []).forEach(function(x){ if(x.id === qid) q = x; });
   if(!q) return;
@@ -5663,9 +5827,18 @@ function sendOpsQuote(qid){
   var noteEl = document.getElementById("quoteNote");
   if(discEl) q.discount = Math.max(0, parseInt(discEl.value, 10) || 0);
   if(noteEl) q.note = noteEl.value || "";
+  if(!q.estimate && q.inputs) q.estimate = quoteEngine(q.inputs);
+  var chk = quoteDiscountBreaches(q.estimate, q.discount);
+  if(!chk.ok && !force){
+    S.quoteFloorWarn = { id:qid, reasons:chk.reasons, pct:chk.pct, net:chk.net };
+    toast("Discount breaches margin floor — confirm to override.", "bad");
+    render();
+    return;
+  }
+  q.floorOverride = !!force;
   q.status = "sent";
   q.sentAt = new Date();
-  var net = Math.max(0, ((q.estimate && q.estimate.mrr) || 0) - (q.discount || 0));
+  var net = chk.net != null ? chk.net : Math.max(0, ((q.estimate && q.estimate.mrr) || 0) - (q.discount || 0));
   (DB.quoteReqs || []).forEach(function(r){
     if(r.id === q.id){ r.status = "sent"; r.mrr = net; }
   });
@@ -5673,8 +5846,9 @@ function sendOpsQuote(qid){
     if(!DB.quoteReqs) DB.quoteReqs = [];
     DB.quoteReqs.unshift({ id:q.id, status:"sent", at:q.sentAt, mrr:net });
   }
+  S.quoteFloorWarn = null;
   toast("Quote emailed to " + (q.contact || "contact"), "ok");
-  logIt("Quote sent", q.contact + " · " + inr(net));
+  logIt("Quote sent", q.contact + " · " + inr(net) + (force ? " · floor override" : ""));
   render();
 }
 
@@ -5692,32 +5866,48 @@ function viewOpsQuotes(){
     (OPS.quotes || []).forEach(function(x){ if(x.id === S.quoteView) q = x; });
     if(!q){ S.quoteView = null; }
     else {
+      if(!q.estimate && q.inputs) q.estimate = quoteEngine(q.inputs);
       var e = q.estimate || {};
       var disc = q.discount || 0;
-      var netMrr = Math.max(0, (e.mrr || 0) - disc);
-      var netMargin = (e.expectedRevenue || 0) - netMrr;
-      h += '<div class="card pad mb16"><div class="spread mb12"><div><div class="aq-kicker">Quote</div><b style="font-size:17px">' + esc(q.contact || "—") + '</b>' +
+      var chk = quoteDiscountBreaches(e, disc);
+      var netMrr = chk.net != null ? chk.net : Math.max(0, (e.mrr || 0) - disc);
+      h += '<div class="card pad mb16"><div class="spread mb12"><div><div class="aq-kicker">Quote · ' + esc(e.planLabel || planLabel(e.planTier)) + '</div><b style="font-size:17px">' + esc(q.contact || "—") + '</b>' +
         '<div class="faint mt4">' + esc(q.source) + ' · ' + esc(ago(q.at)) + '</div></div>' +
         '<span class="pill' + (q.status==="sent"?" ok":" warn") + '">' + esc(q.status) + '</span></div>';
       h += '<div class="ops-quote-hero">' +
-        '<div class="m"><div class="k">MRR</div><div class="v">' + inr(netMrr) + '</div></div>' +
-        '<div class="m"><div class="k">Expected rev</div><div class="v">' + inr(e.expectedRevenue) + '</div></div>' +
-        '<div class="m"><div class="k">Margin</div><div class="v">' + inr(netMargin) + '</div></div></div>';
-      h += '<div class="kv"><span class="k">Volume</span><span class="v">' + num(e.volume) + ' · ' + num(e.talkSecs) + 's · ' + esc(e.series||"") + '</span></div>';
+        '<div class="m"><div class="k">Net MRR</div><div class="v">' + inr(netMrr) + '</div></div>' +
+        '<div class="m"><div class="k">Variable COGS</div><div class="v">' + inr(e.cogs && e.cogs.variable) + '</div></div>' +
+        '<div class="m"><div class="k">Gross margin</div><div class="v">' + inr(chk.gm != null ? chk.gm : e.grossMargin) + '<div class="s">' + (chk.pct != null ? chk.pct : e.marginPct) + '%</div></div></div></div>';
+      h += '<div class="kv"><span class="k">Volume</span><span class="v">' + num(e.volume) + ' · ' + num(e.talkSecs) + 's · ' + esc(e.series||"") + ' · ~' + num(e.minutes) + ' min</span></div>';
       h += '<div class="lbl mb8 mt16">Line items</div>';
       (e.lineItems || []).forEach(function(li){
-        h += '<div class="kv"><span class="k">' + esc(li.label) + '</span><span class="v">' + inr(li.amount) + '</span></div>';
+        h += '<div class="kv"><span class="k">' + esc(li.label) + '</span><span class="v">' + (li.amount ? inr(li.amount) : "Included") + '</span></div>';
       });
+      if(e.cogs){
+        h += '<div class="lbl mb8 mt16">COGS</div>';
+        h += '<div class="kv"><span class="k">Telephony</span><span class="v">' + inr(e.cogs.telephony) + '</span></div>';
+        h += '<div class="kv"><span class="k">AI stack</span><span class="v">' + inr(e.cogs.ai) + '</span></div>';
+        h += '<div class="kv"><span class="k">Infra</span><span class="v">' + inr(e.cogs.infra) + '</span></div>';
+        h += '<div class="kv"><span class="k">OpEx (fully loaded)</span><span class="v">' + inr(e.cogs.opex) + '</span></div>';
+        h += '<div class="kv"><span class="k">After OpEx</span><span class="v">' + inr(e.contribution) + ' · ' + e.contributionPct + '%</span></div>';
+      }
       if(q.status !== "sent"){
         h += '<div class="grid2 mt16"><div><div class="lbl mb8">Discount (₹ / mo)</div>' +
           '<input class="fld" type="number" id="quoteDisc" min="0" value="' + disc + '"></div>' +
           '<div><div class="lbl mb8">Internal note</div>' +
           '<input class="fld" id="quoteNote" value="' + esc(q.note || "") + '" placeholder="Optional"></div></div>';
+        if(S.quoteFloorWarn && S.quoteFloorWarn.id === q.id){
+          h += '<div class="note warn mt16">' + I.info + '<span><b>Margin floor breach.</b> ' +
+            esc((S.quoteFloorWarn.reasons || []).join(" · ")) +
+            ' Net GM ~' + (S.quoteFloorWarn.pct) + '%.</span></div>';
+          h += '<div class="row gap8 mt12"><button class="btn" data-do="sendQuoteForce" data-v="' + q.id + '">Send anyway (override)</button>' +
+            '<button class="btn ghost" data-do="clearQuoteWarn">Cancel</button></div>';
+        }
         h += '<div class="row gap8 mt16"><button class="btn" data-do="saveQuoteEdits" data-v="' + q.id + '">Save edits</button>' +
           '<button class="btn pri" data-do="sendQuote" data-v="' + q.id + '">Send quote</button>' +
           '<button class="btn ghost" data-do="opsQuotesList">Back</button></div>';
       } else {
-        if(disc) h += '<div class="kv mt12"><span class="k">Discount applied</span><span class="v">' + inr(disc) + '</span></div>';
+        if(disc) h += '<div class="kv mt12"><span class="k">Discount applied</span><span class="v">' + inr(disc) + (q.floorOverride ? " · floor override" : "") + '</span></div>';
         h += '<div class="row gap8 mt16"><button class="btn ghost" data-do="opsQuotesList">Back</button></div>';
       }
       h += '</div>';
@@ -5729,13 +5919,15 @@ function viewOpsQuotes(){
     h += '<div class="card empty"><h3>No quotes yet</h3><p class="mut">Customer calculator submissions and Ops cold-lead quotes appear here.</p></div>';
     return h;
   }
-  h += '<div class="card"><table class="tbl"><thead><tr><th>Who</th><th>Volume</th><th>MRR</th><th>Rev</th><th>Margin</th><th>Status</th></tr></thead><tbody>';
+  h += '<div class="card"><table class="tbl"><thead><tr><th>Who</th><th>Plan</th><th>Volume</th><th>MRR</th><th>GM%</th><th>Status</th></tr></thead><tbody>';
   rows.forEach(function(q){
+    if(!q.estimate && q.inputs) q.estimate = quoteEngine(q.inputs);
     var e = q.estimate || {};
     h += '<tr class="click" data-do="openQuote" data-v="' + q.id + '"><td><b>' + esc(q.contact || "—") + '</b>' +
       '<div class="faint">' + esc(q.source) + ' · ' + esc(ago(q.at)) + '</div></td>' +
-      '<td class="mut">' + num(e.volume) + '</td><td>' + inr(e.mrr) + '</td><td>' + inr(e.expectedRevenue) +
-      '</td><td>' + inr(e.margin) + '</td><td><span class="pill' + (q.status==="sent"?" ok":"") + '">' + esc(q.status) + '</span></td></tr>';
+      '<td class="mut">' + esc(e.planLabel || planLabel(e.planTier)) + '</td><td class="mut">' + num(e.volume) +
+      '</td><td>' + inr(e.mrr) + '</td><td>' + (e.marginPct != null ? e.marginPct + "%" : "—") +
+      '</td><td><span class="pill' + (q.status==="sent"?" ok":"") + '">' + esc(q.status) + '</span></td></tr>';
   });
   h += '</tbody></table></div>';
   return h;
@@ -6548,11 +6740,15 @@ function setAddons(){
     h += '<div class="lbl mb8 mt16">Request access</div><div class="card pad">';
     offList.forEach(function(a){
       var st = addonStatus(t, a.id);
+      var incl = addonIncludedIn(a, t.plan || DB.org.plan);
       h += '<div class="toggle-row"><div class="grow min0"><div class="t">' + esc(a.name) +
-        ' <span class="pill trunc-pill" style="margin-left:6px">' + esc(st) + '</span>' +
-        ' <span class="ops-price" style="font-size:12px;margin-left:6px">' + esc(addonPrice(a)) + '</span></div>' +
-        '<div class="d">' + esc(a.desc) + ' · billed monthly if approved</div></div>';
-      if(st === "pending"){
+        (incl ? ' <span class="pill ok trunc-pill" style="margin-left:6px">In plan</span>'
+          : ' <span class="pill trunc-pill" style="margin-left:6px">' + esc(st) + '</span>') +
+        (incl ? "" : ' <span class="ops-price" style="font-size:12px;margin-left:6px">' + esc(addonPrice(a)) + '</span>') + '</div>' +
+        '<div class="d">' + esc(a.desc) + (incl ? " · included in " + esc(planLabel(t.plan || DB.org.plan)) : " · billed monthly if approved") + '</div></div>';
+      if(incl){
+        h += '<span class="pill ok">Included</span>';
+      } else if(st === "pending"){
         h += '<span class="pill warn">Requested</span>';
       } else if(st === "rejected"){
         h += '<button class="btn sm" data-do="reqAddon" data-v="' + a.id + '">Request again · ' + esc(addonPrice(a)) + '</button>';
@@ -6655,9 +6851,15 @@ function setTeam(){
 function setBill(){
   var used = DB.org.minsUsed, tot = DB.org.minsTotal;
   var secs = DB.org.secsUsed != null ? DB.org.secsUsed : Math.round(used * 60);
+  var planId = normalizePlan(DB.org.plan || "trial");
+  var meta = planMeta(planId);
   var h = '<div class="grid2"><div class="card pad">' +
-    '<h3 style="font-size:15px">Free trial</h3>' +
-    '<p class="mut mt4" style="font-size:13px">Fourteen days, 500 minutes, billed per second of talk time.</p>' +
+    '<h3 style="font-size:15px">' + esc(meta.label) + '</h3>' +
+    '<p class="mut mt4" style="font-size:13px">' +
+    (planId === "trial" ? "Fourteen days, " + num(meta.included) + " minutes, billed per second of talk time."
+      : (inr(meta.fee || (meta.seatFee * meta.defaultSeats)) + "/mo platform · " + num(planMinsCap(planId)) + " min " +
+        (meta.usage === "overage" ? "included · overage ₹" + meta.overageInr : (meta.usage === "all_talk" ? "floor · ₹" + meta.overageInr + "/min" : "committed")))) +
+    '</p>' +
     '<div class="spread mt16 mb8"><span class="lbl">Talk time</span>' +
     '<span class="mono">' + num(secs) + 's · ' + num(used) + ' of ' + num(tot) + ' min</span></div>' +
     '<div class="meter" data-live="mins-bar"><i style="width:' + pct(used,tot) + '%"></i></div>' +
@@ -7107,9 +7309,21 @@ function ensureStackCost(){
       monthlyCalls:10000,
       usdInr:VOICE_AI_CATALOG.usdInrDefault || 84,
       telUsdPerMin:0.012,
-      includeTel:true
+      includeTel:true,
+      series:"1601",
+      useIndiaTel:true,
+      infraInrPerMin:INFRA_INR_PER_MIN,
+      includeEffort:true,
+      platformFeeAdj:0,
+      sellPlanTier:"pro"
     };
   }
+  if(S.stackCost.infraInrPerMin == null) S.stackCost.infraInrPerMin = INFRA_INR_PER_MIN;
+  if(S.stackCost.includeEffort == null) S.stackCost.includeEffort = true;
+  if(S.stackCost.useIndiaTel == null) S.stackCost.useIndiaTel = true;
+  if(!S.stackCost.series) S.stackCost.series = "1601";
+  if(!S.stackCost.sellPlanTier) S.stackCost.sellPlanTier = "pro";
+  if(S.stackCost.platformFeeAdj == null) S.stackCost.platformFeeAdj = 0;
   return S.stackCost;
 }
 
@@ -7171,20 +7385,59 @@ function internalCostEngine(input){
   );
   var agentChars = wordsPerMin * agentShare * callMin * 5; /* ~5 chars/word */
   var ttsUsd = (agentChars / 1e6) * ttsRate;
-  var telUsd = tel * callMin;
-  var perCallUsd = sttUsd + llmUsd + ttsUsd + telUsd;
+  var useIndia = !!input.useIndiaTel;
+  var series = input.series || "1601";
+  var perSec = SERIES_RATE[series] || SERIES_RATE["1601"];
+  var telInrPerCall = useIndia ? Math.round(callMin * 60 * perSec) : Math.round(tel * callMin * usdInr);
+  var telUsd = useIndia ? (telInrPerCall / usdInr) : (tel * callMin);
+
+  var infraInrPerMin = input.infraInrPerMin != null ? +input.infraInrPerMin : INFRA_INR_PER_MIN;
+  var infraInrPerCall = Math.round(infraInrPerMin * callMin * 100) / 100;
+  var infraUsd = infraInrPerCall / usdInr;
+
+  var perCallUsd = sttUsd + llmUsd + ttsUsd + telUsd + infraUsd;
   var perMinUsd = perCallUsd / callMin;
   var monthlyUsd = perCallUsd * monthly;
   var perCallInr = perCallUsd * usdInr;
   var monthlyInr = monthlyUsd * usdInr;
+  var talkMinutesMo = monthly * callMin;
+
+  var includeEffort = !!input.includeEffort;
+  var sellTier = normalizePlan(input.sellPlanTier || "pro");
+  var sellMeta = planMeta(sellTier);
+  var feeAdj = +input.platformFeeAdj || 0;
+  /* Sell MRR without calling quoteEngine (avoids recursion) */
+  var seatsSell = sellMeta.defaultSeats || 0;
+  var sellMrr = (sellMeta.fee || 0) + (sellMeta.seatFee || 0) * seatsSell + feeAdj;
+  if(sellMeta.usage === "overage"){
+    sellMrr += Math.round(Math.max(0, talkMinutesMo - (sellMeta.included || 0)) * (sellMeta.overageInr || 0));
+  } else if(sellMeta.usage === "all_talk"){
+    sellMrr += Math.round(Math.max(talkMinutesMo, sellMeta.minFloor || 0) * (sellMeta.overageInr || 0));
+  } else if(sellMeta.usage === "committed"){
+    sellMrr += Math.round(Math.max(talkMinutesMo, sellMeta.minFloor || sellMeta.included || 0) * (sellMeta.overageInr || 0));
+  }
+  if(input.skipSell){ sellMrr = 0; feeAdj = 0; }
+  var opexSupport = includeEffort ? (sellMeta.supportInr || 0) : 0;
+  var opexCompliance = includeEffort ? Math.round(talkMinutesMo * COMPLIANCE_INR_PER_MIN) : 0;
+  var opexEng = includeEffort ? Math.round(talkMinutesMo * ENG_INR_PER_MIN) : 0;
+  var opexFriction = includeEffort ? Math.round(sellMrr * GST_FRICTION) : 0;
+  var opexTotal = opexSupport + opexCompliance + opexEng + opexFriction;
+  var grossMargin = sellMrr - monthlyInr;
+  var marginPct = sellMrr > 0 ? Math.round(1000 * grossMargin / sellMrr) / 10 : 0;
+  var contribution = grossMargin - opexTotal;
+  var contributionPct = sellMrr > 0 ? Math.round(1000 * contribution / sellMrr) / 10 : 0;
 
   return {
     stt:stt, llm:llm, tts:tts, warnings:warnings,
-    sttUsd:sttUsd, llmUsd:llmUsd, ttsUsd:ttsUsd, telUsd:telUsd,
+    sttUsd:sttUsd, llmUsd:llmUsd, ttsUsd:ttsUsd, telUsd:telUsd, infraUsd:infraUsd,
     perCallUsd:perCallUsd, perMinUsd:perMinUsd, monthlyUsd:monthlyUsd,
     perCallInr:perCallInr, monthlyInr:monthlyInr,
+    telInrPerCall:telInrPerCall, infraInrPerCall:infraInrPerCall, talkMinutesMo:talkMinutesMo,
     agentChars:Math.round(agentChars), turns:Math.round(turns*10)/10,
-    callMin:callMin, monthly:monthly, usdInr:usdInr,
+    callMin:callMin, monthly:monthly, usdInr:usdInr, series:series, useIndiaTel:useIndia,
+    includeEffort:includeEffort, opex:{ support:opexSupport, compliance:opexCompliance, eng:opexEng, friction:opexFriction, total:opexTotal },
+    sellMrr:sellMrr, sellPlan:sellMeta.label, feeAdj:feeAdj,
+    grossMargin:grossMargin, marginPct:marginPct, contribution:contribution, contributionPct:contributionPct,
     verifiedAt:VOICE_AI_CATALOG.verifiedAt, source:VOICE_AI_CATALOG.source
   };
 }
@@ -7198,14 +7451,21 @@ function usd(n){
 function stackCostResultHtml(r){
   var h = '<div class="lbl">Internal COGS · per connected minute</div>';
   h += '<div class="calc-live" data-sc="permin">' + usd(r.perMinUsd) + '<span class="unit">/min</span></div>';
-  h += '<div class="calc-cap">List rates · verified ' + esc(r.verifiedAt) + ' · <a href="' + esc(r.source) + '" target="_blank" rel="noopener">comparevoiceai.com</a>. Not a customer quote.</div>';
+  h += '<div class="calc-cap">AI list rates · India tel · infra' + (r.includeEffort ? " · OpEx" : "") + ' · verified ' + esc(r.verifiedAt) + '.</div>';
   h += '<div class="summ mt16" style="border:0;padding:0">';
   h += '<div class="kv"><span class="k">STT · ' + esc(r.stt && r.stt.name || "—") + '</span><span class="v">' + usd(r.sttUsd) + '/call</span></div>';
   h += '<div class="kv"><span class="k">LLM · ' + esc(r.llm && r.llm.name || "—") + '</span><span class="v">' + usd(r.llmUsd) + '/call</span></div>';
   h += '<div class="kv"><span class="k">TTS · ' + esc(r.tts && r.tts.name || "—") + '</span><span class="v">' + usd(r.ttsUsd) + '/call</span></div>';
-  h += '<div class="kv"><span class="k">Telephony (est.)</span><span class="v">' + usd(r.telUsd) + '/call</span></div>';
+  h += '<div class="kv"><span class="k">Telephony' + (r.useIndiaTel ? (" · " + esc(r.series)) : "") + '</span><span class="v">' + inr(r.telInrPerCall) + '/call</span></div>';
+  h += '<div class="kv"><span class="k">Infra</span><span class="v">' + inr(r.infraInrPerCall) + '/call</span></div>';
   h += '<div class="kv"><span class="k">Per call</span><span class="v"><b>' + usd(r.perCallUsd) + '</b> · ' + inr(r.perCallInr) + '</span></div>';
-  h += '<div class="kv"><span class="k">Monthly · ' + num(r.monthly) + ' calls</span><span class="v"><b>' + usd(r.monthlyUsd) + '</b> · ' + inr(r.monthlyInr) + '</span></div>';
+  h += '<div class="kv"><span class="k">Monthly COGS · ' + num(r.monthly) + ' calls</span><span class="v"><b>' + inr(r.monthlyInr) + '</b></span></div>';
+  h += '<div class="kv"><span class="k">Sell MRR · ' + esc(r.sellPlan) + '</span><span class="v">' + inr(r.sellMrr) + '</span></div>';
+  h += '<div class="kv"><span class="k">Gross margin</span><span class="v"><b>' + inr(r.grossMargin) + '</b> · ' + r.marginPct + '%</span></div>';
+  if(r.includeEffort){
+    h += '<div class="kv"><span class="k">OpEx allocated</span><span class="v">' + inr(r.opex && r.opex.total) + '</span></div>';
+    h += '<div class="kv"><span class="k">After OpEx</span><span class="v"><b>' + inr(r.contribution) + '</b> · ' + r.contributionPct + '%</span></div>';
+  }
   h += '</div>';
   if(r.warnings && r.warnings.length){
     h += '<p class="faint mt12" style="font-size:12px;margin:0">' + esc(r.warnings.join(" · ")) + '</p>';
@@ -7244,6 +7504,16 @@ function syncStackCostFromDom(){
   c.telUsdPerMin = numId("scTel", c.telUsdPerMin);
   var telOn = document.getElementById("scTelOn");
   if(telOn) c.includeTel = !!telOn.checked;
+  var indiaOn = document.getElementById("scIndiaTel");
+  if(indiaOn) c.useIndiaTel = !!indiaOn.checked;
+  var seriesEl = document.getElementById("scSeries");
+  if(seriesEl) c.series = seriesEl.value || c.series;
+  c.infraInrPerMin = numId("scInfra", c.infraInrPerMin);
+  var effOn = document.getElementById("scEffort");
+  if(effOn) c.includeEffort = !!effOn.checked;
+  var sellEl = document.getElementById("scSellPlan");
+  if(sellEl) c.sellPlanTier = normalizePlan(sellEl.value);
+  c.platformFeeAdj = numId("scFeeAdj", c.platformFeeAdj);
 }
 
 function optGroup(list, selected, labelFn){
@@ -7297,9 +7567,20 @@ function viewOpsStackCosts(){
   h += '<div><div class="lbl mb8">Cache hit rate</div><input class="fld" type="number" step="0.05" min="0" max="0.95" id="scCache" value="' + c.cacheHit + '" data-do="stackField"></div>';
   h += '<div><div class="lbl mb8">Monthly connected calls</div><input class="fld" type="number" id="scMonthly" value="' + c.monthlyCalls + '" data-do="stackField"></div>';
   h += '<div><div class="lbl mb8">USD → INR FX</div><input class="fld" type="number" id="scFx" value="' + c.usdInr + '" data-do="stackField"></div>';
-  h += '<div><div class="lbl mb8">Telephony USD / min</div><input class="fld" type="number" step="0.001" id="scTel" value="' + c.telUsdPerMin + '" data-do="stackField"></div>';
+  h += '<div><div class="lbl mb8">Telephony USD / min (fallback)</div><input class="fld" type="number" step="0.001" id="scTel" value="' + c.telUsdPerMin + '" data-do="stackField"></div>';
+  h += '<div><div class="lbl mb8">Infra ₹ / min</div><input class="fld" type="number" step="0.01" id="scInfra" value="' + c.infraInrPerMin + '" data-do="stackField"></div>';
+  h += '<div><div class="lbl mb8">India series</div><select class="fld" id="scSeries" data-do="stackField">' +
+    ["140","1600","1601"].map(function(s){ return '<option value="'+s+'"'+(c.series===s?" selected":"")+'>'+s+'</option>'; }).join("") +
+    '</select></div>';
+  h += '<div><div class="lbl mb8">Sell plan (margin)</div><select class="fld" id="scSellPlan" data-do="stackField">' +
+    [["pro","Pro"],["ultimate","Ultimate"],["pro_ent","Pro Ent"],["ult_ent","Ult Ent"]].map(function(p){
+      return '<option value="'+p[0]+'"'+(normalizePlan(c.sellPlanTier)===p[0]?" selected":"")+'>'+p[1]+'</option>';
+    }).join("") + '</select></div>';
+  h += '<div><div class="lbl mb8">Platform fee ± ₹</div><input class="fld" type="number" step="1000" id="scFeeAdj" value="' + c.platformFeeAdj + '" data-do="stackField"></div>';
   h += '</div>';
-  h += '<label class="row gap8 mt16" style="font-size:13px"><input type="checkbox" id="scTelOn" data-do="stackField"' + (c.includeTel?" checked":"") + '> Include telephony in COGS</label>';
+  h += '<label class="row gap8 mt16" style="font-size:13px"><input type="checkbox" id="scIndiaTel" data-do="stackField"' + (c.useIndiaTel?" checked":"") + '> Use India series rates for telephony COGS</label>';
+  h += '<label class="row gap8 mt8" style="font-size:13px"><input type="checkbox" id="scTelOn" data-do="stackField"' + (c.includeTel?" checked":"") + '> Include USD telephony fallback when India off</label>';
+  h += '<label class="row gap8 mt8" style="font-size:13px"><input type="checkbox" id="scEffort" data-do="stackField"' + (c.includeEffort?" checked":"") + '> Include OpEx (support, compliance, eng, GST friction)</label>';
   h += '<div class="row gap8 wrap mt16">';
   h += '<button type="button" class="btn sm" data-do="stackPreset" data-v="india">India default</button>';
   h += '<button type="button" class="btn sm" data-do="stackPreset" data-v="cheap">Cost saver</button>';
@@ -7308,18 +7589,14 @@ function viewOpsStackCosts(){
   h += '</div></div>';
   h += '<div class="calc-sticky" data-stack-sticky>' + stackCostResultHtml(r) + '</div></div>';
 
-  /* margin vs commercial estimate if calc present */
-  var commercial = quoteEngine(ensureCalc());
-  var cogsMonthlyInr = r.monthlyInr;
-  var sell = commercial.mrr || 0;
-  var gap = sell - cogsMonthlyInr;
-  h += '<div class="card pad mt16"><div class="spread mb8"><b>Vs commercial estimate</b><span class="pill">Ops</span></div>' +
-    '<p class="mut" style="font-size:13px;margin:0 0 12px">Uses current Quote calculator inputs for sell-side MRR vs this stack COGS at the same monthly call volume when possible.</p>' +
+  h += '<div class="card pad mt16"><div class="spread mb8"><b>Margin vs sell</b><span class="pill">Ops</span></div>' +
+    '<p class="mut" style="font-size:13px;margin:0 0 12px">Sell MRR from selected plan at this monthly connected volume. Floors: usage ≥45%, Ent ≥35%.</p>' +
     '<div class="ops-quote-hero">' +
-    '<div class="m"><div class="k">Sell MRR (est.)</div><div class="v">' + inr(sell) + '</div></div>' +
-    '<div class="m"><div class="k">Stack COGS / mo</div><div class="v">' + inr(cogsMonthlyInr) + '</div></div>' +
-    '<div class="m"><div class="k">Rough gap</div><div class="v">' + inr(gap) + '</div></div></div>' +
-    '<p class="roi-cap">Align volumes: set Stack monthly calls near the commercial calculator volume for a fairer gap. Taxes, commitments, and negotiated rates excluded.</p></div>';
+    '<div class="m"><div class="k">Sell MRR</div><div class="v">' + inr(r.sellMrr) + '</div></div>' +
+    '<div class="m"><div class="k">Variable COGS</div><div class="v">' + inr(r.monthlyInr) + '</div></div>' +
+    '<div class="m"><div class="k">Gross margin</div><div class="v">' + inr(r.grossMargin) + '<div class="s">' + r.marginPct + '%</div></div></div></div>' +
+    (r.includeEffort ? ('<div class="kv mt12"><span class="k">Contribution after OpEx</span><span class="v">' + inr(r.contribution) + ' · ' + r.contributionPct + '%</span></div>') : "") +
+    '<p class="roi-cap mt12">Platform fee sensitivity uses ± adj on Ultimate/Pro fees. See 31-cogs-margins-packaging.md.</p></div>';
   return h;
 }
 
@@ -7542,9 +7819,14 @@ function viewOpsDashboard(){
   /* North star: answered-connected minutes / successful commercial throughput proxy */
   var north = Math.round(callsToday * 0.58);
   var revMo = tenants.reduce(function(s,t){
-    var base = t.plan === "enterprise" ? 149999 : (t.plan === "growth" ? 49999 : 0);
+    var meta = planMeta(t.plan);
+    var base = (meta.fee || 0) + (meta.seatFee || 0) * (meta.defaultSeats || 0);
+    if(meta.usage === "committed") base += Math.round((meta.minFloor || 40000) * (meta.overageInr || 4.5));
+    else if(meta.id === "ultimate") base += Math.round((meta.minFloor || 2000) * (meta.overageInr || 6));
     ensureTenantFeatures(t);
-    OPS.addons.forEach(function(a){ if(t.features[a.id] && a.priceInr) base += a.priceInr; });
+    OPS.addons.forEach(function(a){
+      if(t.features[a.id] && a.priceInr && !addonIncludedIn(a, t.plan)) base += a.priceInr;
+    });
     return s + base;
   }, 0);
   var maxM = Math.max.apply(null, OPS.usageDays.map(function(d){ return d.mins; })) || 1;
@@ -7858,7 +8140,7 @@ function viewOpsTenants(){
       return '<option value="' + x[0] + '"' + (st===x[0]?" selected":"") + '>' + x[1] + '</option>';
     }).join("") + '</select>';
   h += '<select class="fld" data-do="tenantPlan">' +
-    [["all","All plans"],["trial","Trial"],["growth","Growth"],["enterprise","Enterprise"]].map(function(x){
+    [["all","All plans"],["trial","Trial"],["pro","Pro"],["ultimate","Ultimate"],["pro_ent","Pro Ent"],["ult_ent","Ult Ent"]].map(function(x){
       return '<option value="' + x[0] + '"' + (planF===x[0]?" selected":"") + '>' + x[1] + '</option>';
     }).join("") + '</select>';
   h += '<select class="fld" data-do="tenantAgents">' +
@@ -8984,13 +9266,13 @@ function act(d, v, el){
     return;
   }
   if(d === "dbgOrgPlan"){
-    var caps = { trial:500, growth:8000, enterprise:50000 };
+    v = normalizePlan(v);
     DB.org.plan = v;
-    DB.org.minsTotal = caps[v] || DB.org.minsTotal;
+    DB.org.minsTotal = planMinsCap(v);
     if(DB.org.minsUsed > DB.org.minsTotal) DB.org.minsUsed = Math.floor(DB.org.minsTotal * 0.4);
     var ot = currentTenant();
     if(ot){ ot.plan = v; ot.minsCap = DB.org.minsTotal; }
-    render(); toast("Org plan → " + v); return;
+    render(); toast("Org plan → " + planLabel(v)); return;
   }
   if(d === "dbgAsTenant"){
     if(!v) return;
@@ -9530,15 +9812,23 @@ function act(d, v, el){
   if(d === "calcField"){
     var cF = ensureCalc();
     var field = el && el.getAttribute("data-v");
-    if(field === "volume" || field === "talkSecs" || field === "clis"){
+    if(field === "volume" || field === "talkSecs" || field === "clis" || field === "seats"){
       var nF = parseInt(v, 10);
-      if(!isNaN(nF)) cF[field] = field === "talkSecs" ? Math.max(15, nF) : Math.max(field === "clis" ? 1 : 0, nF);
+      if(!isNaN(nF)){
+        if(field === "talkSecs") cF[field] = Math.max(15, nF);
+        else if(field === "clis") cF[field] = Math.max(1, nF);
+        else if(field === "seats") cF[field] = Math.max(5, nF);
+        else cF[field] = Math.max(0, nF);
+      }
       if(field === "volume"){
         var rV = document.getElementById("calcVolRange"); if(rV) rV.value = String(cF.volume);
       }
       if(field === "talkSecs"){
         var rT = document.getElementById("calcTalkRange"); if(rT) rT.value = String(cF.talkSecs);
       }
+    } else if(field === "planTier"){
+      cF.planTier = normalizePlan(v);
+      render(); return;
     } else if(field){
       cF[field] = v;
     }
@@ -9598,7 +9888,9 @@ function act(d, v, el){
     if(nEl) qe.note = nEl.value || "";
     toast("Quote edits saved."); render(); return;
   }
-  if(d === "sendQuote"){ sendOpsQuote(v); return; }
+  if(d === "sendQuote"){ sendOpsQuote(v, false); return; }
+  if(d === "sendQuoteForce"){ sendOpsQuote(v, true); return; }
+  if(d === "clearQuoteWarn"){ S.quoteFloorWarn = null; render(); return; }
   if(d === "stackField"){
     syncStackCostFromDom();
     if(!patchStackCost()) render();
@@ -9608,13 +9900,14 @@ function act(d, v, el){
     var sc = ensureStackCost();
     if(v === "india"){
       sc.sttId = "sarvam_saaras_v3"; sc.llmId = "openai_gpt_5_6_luna"; sc.ttsId = "sarvam_bulbul_v3";
-      sc.usdInr = 84; sc.telUsdPerMin = 0.01; sc.includeTel = true;
+      sc.usdInr = 84; sc.telUsdPerMin = 0.01; sc.includeTel = true; sc.useIndiaTel = true; sc.series = "1601";
+      sc.infraInrPerMin = 0.15; sc.includeEffort = true;
     } else if(v === "cheap"){
       sc.sttId = "assemblyai_universal_streaming"; sc.llmId = "deepseek_v4_flash"; sc.ttsId = "deepgram_aura_1_payg";
-      sc.cacheHit = 0.4; sc.includeTel = true;
+      sc.cacheHit = 0.4; sc.includeTel = true; sc.useIndiaTel = true; sc.infraInrPerMin = 0.1;
     } else if(v === "quality"){
       sc.sttId = "deepgram_flux_multilingual"; sc.llmId = "openai_gpt_5_6_terra"; sc.ttsId = "elevenlabs_flash_v2_5";
-      sc.cacheHit = 0.2; sc.includeTel = true;
+      sc.cacheHit = 0.2; sc.includeTel = true; sc.useIndiaTel = true; sc.infraInrPerMin = 0.2;
     }
     render(); return;
   }
@@ -9627,10 +9920,11 @@ function act(d, v, el){
       "STT: " + ((br.stt&&br.stt.name)||"—") + " = " + usd(br.sttUsd) + "/call",
       "LLM: " + ((br.llm&&br.llm.name)||"—") + " = " + usd(br.llmUsd) + "/call",
       "TTS: " + ((br.tts&&br.tts.name)||"—") + " = " + usd(br.ttsUsd) + "/call",
-      "Tel: " + usd(br.telUsd) + "/call",
+      "Tel: " + inr(br.telInrPerCall) + "/call",
+      "Infra: " + inr(br.infraInrPerCall) + "/call",
       "Per call: " + usd(br.perCallUsd) + " · " + inr(br.perCallInr),
-      "Per min: " + usd(br.perMinUsd),
-      "Monthly (" + br.monthly + "): " + usd(br.monthlyUsd) + " · " + inr(br.monthlyInr)
+      "Monthly COGS (" + br.monthly + "): " + inr(br.monthlyInr),
+      "Sell " + br.sellPlan + ": " + inr(br.sellMrr) + " · GM " + br.marginPct + "% · after OpEx " + br.contributionPct + "%"
     ].join("\n");
     if(navigator.clipboard && navigator.clipboard.writeText){
       navigator.clipboard.writeText(text).then(function(){ toast("Breakdown copied.", "ok"); }).catch(function(){ toast(text); });
