@@ -1478,18 +1478,128 @@ html[data-mode="admin"] .top .ops-badge{max-width:min(220px,40vw); overflow:hidd
 
 .side.ops .side-top{border-bottom:1px solid var(--line); padding-bottom:14px;}
 
-/* Auto QA + cost calculator */
-.aq-panel{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:16px 0;background:var(--panel)}
-.aq-issue{border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:10px}
-.aq-issue .sev{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
-.aq-issue .sev.high{color:#C5232D}.aq-issue .sev.med{color:#B45309}.aq-issue .sev.low{color:var(--mut)}
-.calc-wrap{max-width:720px}
-.calc-mode{display:flex;gap:8px;margin-bottom:16px}
-.calc-mode .btn.on{background:var(--ink);color:#fff}
-.calc-live{font-size:28px;font-weight:700;letter-spacing:-.02em}
-.calc-cap{font-size:12px;color:var(--mut);margin-top:4px}
-.roi-cap{font-size:11.5px;color:var(--faint);margin-top:6px;line-height:1.4}
-.ver-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+/* Auto QA + cost calculator + ROI polish */
+.aq-panel{
+  border:1px solid var(--line); border-radius:16px; padding:18px 18px 16px; margin:20px 0;
+  background:linear-gradient(165deg, color-mix(in srgb, var(--panel) 88%, var(--tel) 4%), var(--panel));
+  box-shadow:var(--sh1, 0 1px 1px rgba(22,26,32,.04), 0 2px 5px -2px rgba(22,26,32,.07));
+  position:relative; overflow:hidden;
+}
+.aq-panel::before{
+  content:""; position:absolute; left:0; top:0; bottom:0; width:3px;
+  background:linear-gradient(180deg, var(--tel), var(--acc)); opacity:.85;
+}
+.aq-panel.is-running{pointer-events:none; opacity:.92;}
+.aq-panel.is-running .aq-run-bar{opacity:1;}
+.aq-run-bar{
+  position:absolute; left:0; right:0; top:0; height:2px; opacity:0;
+  background:linear-gradient(90deg, transparent, var(--tel), var(--acc), transparent);
+  background-size:200% 100%; animation:aqScan 1.1s linear infinite;
+}
+@keyframes aqScan{ to{ background-position:-200% 0; } }
+.aq-head{display:flex; gap:14px; align-items:flex-start; justify-content:space-between; flex-wrap:wrap;}
+.aq-kicker{font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:var(--tel); font-weight:700; margin-bottom:4px;}
+.aq-stats{display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 4px;}
+.aq-stat{
+  font-size:12px; padding:5px 10px; border-radius:999px; border:1px solid var(--line);
+  background:var(--panel2, var(--sunk)); color:var(--mut); font-variant-numeric:tabular-nums;
+}
+.aq-stat strong{color:var(--ink); font-weight:650;}
+.aq-issue{
+  border:1px solid var(--line); border-radius:12px; padding:14px; margin-top:10px;
+  background:var(--panel); transition:border-color .2s ease, transform .2s ease, box-shadow .2s ease;
+  animation:aqIn .35s ease both;
+}
+.aq-issue:nth-child(2){animation-delay:.04s}.aq-issue:nth-child(3){animation-delay:.08s}
+.aq-issue:nth-child(4){animation-delay:.12s}.aq-issue:nth-child(5){animation-delay:.16s}
+.aq-issue:nth-child(6){animation-delay:.2s}
+@keyframes aqIn{ from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:none;} }
+.aq-issue:hover{border-color:color-mix(in srgb, var(--tel) 28%, var(--line)); box-shadow:var(--sh1, none);}
+.aq-issue.is-applied{opacity:.72; border-style:dashed;}
+.aq-issue.is-dismissed{opacity:.45; filter:grayscale(.3);}
+.aq-issue .sev{
+  display:inline-flex; align-items:center; gap:6px;
+  font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.1em;
+}
+.aq-issue .sev::before{content:""; width:7px; height:7px; border-radius:50%; background:currentColor; box-shadow:0 0 0 3px color-mix(in srgb, currentColor 22%, transparent);}
+.aq-issue .sev.high{color:var(--stop, #8F1A22);}
+.aq-issue .sev.med{color:var(--amb, #A65F00);}
+.aq-issue .sev.low{color:var(--mut);}
+.aq-suggest{
+  margin-top:10px; padding:10px 12px; border-radius:10px;
+  background:color-mix(in srgb, var(--tel) 8%, var(--panel2, var(--sunk)));
+  border:1px solid color-mix(in srgb, var(--tel) 18%, var(--line));
+  font-size:13px; line-height:1.5; color:var(--ink);
+}
+.aq-empty{
+  padding:22px 12px; text-align:center; color:var(--mut); font-size:13.5px;
+  border:1px dashed var(--line); border-radius:12px; margin-top:12px;
+}
+.calc-wrap{max-width:760px; display:grid; gap:14px;}
+.calc-layout{display:grid; grid-template-columns:1.15fr .85fr; gap:14px; align-items:start;}
+@media (max-width:820px){ .calc-layout{grid-template-columns:1fr;} }
+.calc-sticky{
+  position:sticky; top:12px;
+  border-radius:16px; padding:18px; border:1px solid var(--line);
+  background:var(--panel); box-shadow:var(--sh2, 0 14px 30px -16px rgba(22,26,32,.22));
+}
+.calc-mode{
+  display:inline-flex; gap:2px; padding:3px; margin-bottom:4px;
+  border-radius:11px; background:var(--panel2, var(--sunk)); border:1px solid var(--line);
+}
+.calc-mode .btn{
+  border:0; background:transparent; box-shadow:none; height:32px; border-radius:8px; font-weight:600;
+}
+.calc-mode .btn.on{background:var(--ink); color:#fff;}
+.calc-live{font-family:var(--display); font-size:clamp(26px,4vw,34px); font-weight:650; letter-spacing:-.035em; font-variant-numeric:tabular-nums; line-height:1.05;}
+.calc-live .unit{font-size:14px; font-weight:500; color:var(--mut); letter-spacing:0; margin-left:4px;}
+.calc-cap{font-size:12.5px; color:var(--mut); margin-top:8px; line-height:1.45;}
+.calc-progress{
+  display:flex; gap:6px; margin:0 0 14px; align-items:center;
+}
+.calc-progress i{
+  flex:1; height:3px; border-radius:99px; background:var(--line);
+  transition:background .25s ease, transform .25s ease;
+}
+.calc-progress i.on{background:var(--acc);}
+.calc-progress i.done{background:color-mix(in srgb, var(--acc) 55%, var(--line));}
+.calc-opt{
+  display:block; width:100%; text-align:left; margin:0 0 8px; padding:12px 14px;
+  border-radius:12px; border:1px solid var(--line); background:var(--panel);
+  cursor:pointer; transition:border-color .15s ease, background .15s ease, transform .15s ease;
+}
+.calc-opt:hover{border-color:color-mix(in srgb, var(--acc) 40%, var(--line)); background:color-mix(in srgb, var(--acc) 5%, var(--panel));}
+.calc-opt.on{border-color:color-mix(in srgb, var(--acc) 55%, var(--line)); background:color-mix(in srgb, var(--acc) 8%, var(--panel));}
+.calc-opt:active{transform:scale(.995);}
+.calc-opt .t{font-weight:600; font-size:14.5px; color:var(--ink);}
+.calc-opt .d{font-size:12.5px; color:var(--mut); margin-top:2px;}
+.calc-range{display:grid; gap:6px; margin-bottom:14px;}
+.calc-range input[type=range]{width:100%; accent-color:var(--acc);}
+.calc-range .spread .mono{font-variant-numeric:tabular-nums;}
+.calc-addons{display:flex; flex-wrap:wrap; gap:8px;}
+.calc-addons .btn.sm{border-radius:999px;}
+.calc-addons .btn.sm.pri{box-shadow:none;}
+.roi-cap{font-size:11.5px; color:var(--faint); margin-top:8px; line-height:1.45; max-width:72ch;}
+.dash .tile.roi-pos .v{color:var(--live, #1F7A4D);}
+.dash .tile.roi-neg .v{color:var(--stop, #8F1A22);}
+.dash .tile .mix{display:flex; flex-wrap:wrap; gap:5px; margin-top:10px;}
+.dash .tile .mix span{
+  font-size:11px; padding:3px 7px; border-radius:999px; border:1px solid var(--line);
+  background:var(--panel2, var(--sunk)); color:var(--mut); max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.ver-row{display:flex; align-items:center; gap:8px; padding:10px 0; border-bottom:1px solid var(--line); font-size:13px;}
+.ver-row:last-child{border-bottom:0;}
+.ops-quote-hero{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:14px 0;}
+@media (max-width:720px){ .ops-quote-hero{grid-template-columns:1fr;} }
+.ops-quote-hero .m{
+  padding:12px; border-radius:12px; border:1px solid var(--line); background:var(--panel2, var(--sunk));
+}
+.ops-quote-hero .k{font-size:10px; letter-spacing:.12em; text-transform:uppercase; color:var(--faint); font-weight:700;}
+.ops-quote-hero .v{font-family:var(--display); font-size:20px; font-weight:650; margin-top:6px; font-variant-numeric:tabular-nums;}
+@media (prefers-reduced-motion: reduce){
+  .aq-issue,.aq-run-bar{animation:none !important;}
+  .aq-issue{opacity:1; transform:none;}
+}
 
 </style>
 </head>
@@ -1564,7 +1674,9 @@ var S = {
   plan:"solo",           /* onboarding plan pick: solo | team */
   debugOpen:false,       /* prototype debugger panel */
   calc:{ mode:"manual", step:0, answers:{}, volume:10000, talkSecs:90, clis:2, series:"1601", planTier:"growth", vertical:"b2b", addons:[], contact:"" },
-  quoteView:null         /* ops quote detail id */
+  quoteView:null,        /* ops quote detail id */
+  aqRunning:null,        /* agent id while Auto QA animates */
+  aqFilt:"open"          /* Auto QA issue filter */
 };
 
 var DB = {
@@ -4687,12 +4799,18 @@ function homeStrip(){
     '<div class="tile"><div class="k">Talk today</div><div class="v">' + Math.floor(talk/60) + 'm</div><div class="s"><span data-live="mins-left">' + num(DB.org.minsTotal - mins) + ' minutes left</span></div></div>' +
     '</div>';
   if(roi){
-    var mix = (roi.top || []).map(function(x){ return x.k + " " + x.n; }).slice(0,3).join(" · ") || "—";
+    var mixHtml = '<div class="mix">';
+    (roi.top || []).slice(0,3).forEach(function(x){
+      mixHtml += '<span title="' + esc(x.k) + '">' + esc(x.k) + ' · ' + x.n + '</span>';
+    });
+    if(!(roi.top || []).length) mixHtml += '<span>—</span>';
+    mixHtml += '</div>';
+    var roiCls = roi.roi >= 0 ? " roi-pos" : " roi-neg";
     h += '<div class="dash mt12">' +
       '<div class="tile"><div class="k">Answer rate</div><div class="v">' + roi.answerRate + '%</div><div class="s">' + num(roi.connected) + ' connected of ' + num(roi.dialed) + '</div></div>' +
-      '<div class="tile"><div class="k">Outcomes</div><div class="v" style="font-size:15px;line-height:1.35">' + esc(mix) + '</div><div class="s">top dispositions today</div></div>' +
-      '<div class="tile"><div class="k">Minutes</div><div class="v">' + num(mins) + '</div><div class="s">of ' + num(DB.org.minsTotal) + ' cap</div></div>' +
-      '<div class="tile"><div class="k">Est. ROI today</div><div class="v">' + inr(roi.roi) + '</div><div class="s">value − talk cost</div></div>' +
+      '<div class="tile"><div class="k">Outcomes</div>' + mixHtml + '<div class="s">top dispositions today</div></div>' +
+      '<div class="tile"><div class="k">Minutes</div><div class="v">' + num(mins) + '</div><div class="s">of ' + num(DB.org.minsTotal) + ' cap · ' + pct(mins, DB.org.minsTotal) + '%</div></div>' +
+      '<div class="tile' + roiCls + '"><div class="k">Est. ROI today</div><div class="v">' + inr(roi.roi) + '</div><div class="s">value − talk cost</div></div>' +
       '</div>';
     h += '<p class="roi-cap">Prototype estimate: ' + inr(roi.vpc) + ' per connected (' + esc(roi.domain) + ') × ' + num(roi.connected) +
       ' − (talk seconds × ₹4.20/min). Not finance truth.</p>';
@@ -4707,9 +4825,10 @@ function homeStrip(){
 function homeAgentOpsTable(){
   if(!DB.agents.length) return "";
   var showAq = featOn("addon_auto_qa");
-  var h = '<div class="mt32"><div class="spread mb16"><span class="lbl">Agent ops</span></div>';
+  var h = '<div class="mt32"><div class="spread mb16"><span class="lbl">Agent ops</span>' +
+    (showAq ? '<span class="faint" style="font-size:12px">Auto QA open counts update after each run</span>' : "") + '</div>';
   h += '<div class="card"><table class="tbl"><thead><tr><th>Agent</th><th class="num">Calls</th><th class="num">Connect %</th><th>Last run</th>';
-  if(showAq) h += '<th class="num">Auto QA open</th>';
+  if(showAq) h += '<th class="num">Auto QA</th>';
   h += '</tr></thead><tbody>';
   DB.agents.forEach(function(a){
     var ac = DB.calls.filter(function(c){ return c.agentId === a.id; });
@@ -4717,10 +4836,13 @@ function homeAgentOpsTable(){
     var pctC = ac.length ? Math.round(100 * conn / ac.length) : 0;
     var last = null;
     ac.forEach(function(c){ if(!last || c.at > last) last = c.at; });
+    var openAq = showAq ? autoQaOpenCount(a) : 0;
     h += '<tr class="click" data-do="open" data-v="' + a.id + '"><td><b>' + esc(a.name) + '</b></td>' +
       '<td class="num">' + num(ac.length) + '</td><td class="num">' + pctC + '%</td>' +
       '<td class="mut">' + (last ? esc(ago(last)) : "—") + '</td>';
-    if(showAq) h += '<td class="num">' + autoQaOpenCount(a) + '</td>';
+    if(showAq){
+      h += '<td class="num">' + (openAq ? '<span class="pill warn">' + openAq + ' open</span>' : '<span class="pill ok">Clear</span>') + '</td>';
+    }
     h += '</tr>';
   });
   h += '</tbody></table></div></div>';
@@ -4730,6 +4852,15 @@ function homeAgentOpsTable(){
 /* the one thing worth doing next, worked out from the data */
 function nextThing(){
   var a = DB.agents[0];
+  if(featOn("addon_auto_qa") && a){
+    var openAq = 0;
+    DB.agents.forEach(function(x){ openAq += autoQaOpenCount(x); });
+    if(openAq){
+      return { t:openAq + " Auto QA issue" + (openAq===1?"":"s") + " still open",
+               d:"Apply or dismiss findings before the next publish. Talk → Publish still required after apply.",
+               cta:"Review on " + a.name, do:"open", v:a.id };
+    }
+  }
   if(a && !a.f.facts)
     return { t:"Your facts are still blank on " + a.name,
              d:"The agent will say it does not know. Two minutes here makes every call better.",
@@ -4925,21 +5056,31 @@ function ensureAgentAutoQa(a){
 function runAutoQaForAgent(aid){
   var a = agentById(aid); if(!a) return;
   if(!featOn("addon_auto_qa")){ toast("Auto QA add-on is not enabled for this workspace."); return; }
-  var aq = ensureAgentAutoQa(a);
-  aq.lastRun = new Date();
-  aq.issues = AUTO_QA_SCENARIOS.map(function(s, i){
-    return {
-      id:"aqi_" + aid + "_" + Date.now() + "_" + i,
-      kind:s.kind, sev:s.sev, field:s.field,
-      title:s.title, detail:s.detail, suggested:s.suggested,
-      status:"open"
-    };
-  });
-  if(!a.f) a.f = {};
-  if(!a.f.close) a.f.close = a.f.greet ? "Dhanyavaad. Main ab call band karta hoon." : "";
-  logIt("Auto QA run", a.name + " · " + aq.issues.length + " issues");
-  toast("Auto QA finished — " + aq.issues.length + " findings.");
+  if(S.aqRunning) return;
+  S.aqRunning = aid;
   render();
+  setTimeout(function(){
+    var aq = ensureAgentAutoQa(a);
+    aq.lastRun = new Date();
+    aq.issues = AUTO_QA_SCENARIOS.map(function(s, i){
+      return {
+        id:"aqi_" + aid + "_" + Date.now() + "_" + i,
+        kind:s.kind, sev:s.sev, field:s.field,
+        title:s.title, detail:s.detail, suggested:s.suggested,
+        status:"open"
+      };
+    });
+    if(!a.f) a.f = {};
+    if(!a.f.close) a.f.close = a.f.greet ? "Dhanyavaad. Main ab call band karta hoon." : "";
+    S.aqRunning = null;
+    logIt("Auto QA run", a.name + " · " + aq.issues.length + " issues");
+    toast("Auto QA finished — " + aq.issues.length + " findings.", "ok");
+    render();
+    setTimeout(function(){
+      var el = document.getElementById("aq-panel-" + aid);
+      if(el) el.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block:"nearest" });
+    }, 40);
+  }, reduceMotion() ? 120 : 720);
 }
 
 function applyAutoQaIssue(aid, iid){
@@ -4962,19 +5103,27 @@ function applyAutoQaIssue(aid, iid){
     var bid = a.blockIds && a.blockIds[field];
     var b = bid ? blockById(bid) : null;
     if(!b){
-      b = { id:"blk_aq_" + Date.now(), name:a.name + " · " + field, body:"", tags:["auto-qa"], version:1, versions:[] };
+      b = { id:"blk_aq_" + Date.now(), name:a.name + " · " + field, field:field, body:"", uses:1, at:new Date(), tags:["auto-qa"], version:1, versions:[] };
       ensureBlockVersions(b);
       DB.blocks.unshift(b);
       if(!a.blockIds) a.blockIds = {};
       a.blockIds[field] = b.id;
+    } else {
+      b.uses = Math.max(1, (b.uses || 0));
+      b.at = new Date();
+      if(!b.field) b.field = field;
     }
     pushBlockVersion(b, iss.suggested, "Auto QA apply · " + iss.kind);
   }
   iss.status = "applied";
   a.dirty = true;
   logIt("Auto QA apply", a.name + " · " + iss.title);
-  toast("Suggestion applied. Re-test in Talk, then Publish — Auto QA does not skip publish.");
+  toast("Applied. Talk → Publish still required — Auto QA does not skip publish.", "ok");
   render();
+  setTimeout(function(){
+    var el = document.getElementById("aq-panel-" + aid);
+    if(el) el.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block:"nearest" });
+  }, 40);
 }
 
 function dismissAutoQaIssue(aid, iid){
@@ -4994,29 +5143,56 @@ function autoQaOpenCount(a){
 function agentAutoQaPanel(a){
   if(!featOn("addon_auto_qa")) return "";
   var aq = ensureAgentAutoQa(a);
-  var h = '<div class="aq-panel"><div class="spread mb8"><div><b>Auto QA</b>' +
-    '<div class="mut mt4" style="font-size:12.5px">Scenario pack: wrong person, barge-in, hard-stop, empty facts, weak close. Applying a fix still requires Talk → Publish.</div></div>' +
-    '<button class="btn sm pri" data-do="runAutoQa" data-v="' + a.id + '">Run auto-test</button></div>';
-  if(aq.lastRun){
-    h += '<div class="faint mb8" style="font-size:12px">Last run ' + esc(ago(aq.lastRun)) +
-      ' · ' + autoQaOpenCount(a) + ' open</div>';
+  var running = S.aqRunning === a.id;
+  var openN = autoQaOpenCount(a);
+  var appliedN = 0, dismissedN = 0;
+  (aq.issues || []).forEach(function(i){
+    if(i.status === "applied") appliedN++;
+    if(i.status === "dismissed") dismissedN++;
+  });
+  var filt = S.aqFilt || "open";
+  var h = '<div class="aq-panel' + (running ? " is-running" : "") + '" id="aq-panel-' + a.id + '"><div class="aq-run-bar" aria-hidden="true"></div>';
+  h += '<div class="aq-head"><div><div class="aq-kicker">Quality · instrument</div><b style="font-size:16px">Auto QA</b>' +
+    '<div class="mut mt4" style="font-size:12.5px;max-width:46ch">Scenario pack: wrong person, barge-in, hard-stop, empty facts, weak close. Fixes write to the script and versioned blocks — Talk → Publish still required.</div></div>' +
+    '<button class="btn sm pri" data-do="runAutoQa" data-v="' + a.id + '"' + (running ? " disabled" : "") + '>' +
+    (running ? "Running…" : (aq.lastRun ? "Re-run tests" : "Run auto-test")) + '</button></div>';
+  if(aq.lastRun || running){
+    h += '<div class="aq-stats">' +
+      '<span class="aq-stat"><strong>' + (running ? "…" : openN) + '</strong> open</span>' +
+      '<span class="aq-stat"><strong>' + appliedN + '</strong> applied</span>' +
+      '<span class="aq-stat"><strong>' + dismissedN + '</strong> dismissed</span>' +
+      (aq.lastRun ? '<span class="aq-stat">Last ' + esc(ago(aq.lastRun)) + '</span>' : "") +
+      '</div>';
   }
-  if(aq.issues && aq.issues.length){
+  if(aq.issues && aq.issues.length && !running){
+    h += '<div class="row gap8 wrap mt12 mb4">';
+    [["open","Open"],["applied","Applied"],["all","All"]].forEach(function(x){
+      h += '<button class="chip' + (filt===x[0]?" on":"") + '" data-do="aqFilt" data-v="' + x[0] + '">' + x[1] + '</button>';
+    });
+    h += '</div>';
+    var shown = 0;
     aq.issues.forEach(function(iss){
-      h += '<div class="aq-issue"><div class="spread"><span class="sev ' + esc(iss.sev) + '">' + esc(iss.sev) +
-        '</span><span class="pill">' + esc(iss.status) + '</span></div>' +
+      if(filt === "open" && iss.status !== "open") return;
+      if(filt === "applied" && iss.status !== "applied") return;
+      shown++;
+      var stCls = iss.status === "applied" ? " is-applied" : (iss.status === "dismissed" ? " is-dismissed" : "");
+      h += '<div class="aq-issue' + stCls + '"><div class="spread"><span class="sev ' + esc(iss.sev) + '">' + esc(iss.sev) +
+        '</span><span class="pill' + (iss.status==="applied"?" ok":"") + '">' + esc(iss.status) + '</span></div>' +
         '<div class="mt8"><b>' + esc(iss.title) + '</b></div>' +
         '<div class="mut mt4" style="font-size:12.5px">' + esc(iss.detail) + '</div>' +
-        '<div class="mut mt8" style="font-size:12px">Field · <span class="mono">' + esc(iss.field) + '</span></div>' +
-        '<div class="note mt8" style="font-size:12.5px"><b>Suggested</b><div class="mt4">' + esc(iss.suggested) + '</div></div>';
+        '<div class="mut mt8" style="font-size:12px">Affects · <span class="mono">' + esc(iss.field) + '</span></div>' +
+        '<div class="aq-suggest"><div class="lbl mb4" style="margin:0">Suggested rewrite</div>' + esc(iss.suggested) + '</div>';
       if(iss.status === "open"){
-        h += '<div class="row gap8 mt8"><button class="btn sm pri" data-do="applyAq" data-v="' + a.id + '" data-x="' + iss.id + '">Apply to script</button>' +
+        h += '<div class="row gap8 mt12"><button class="btn sm pri" data-do="applyAq" data-v="' + a.id + '" data-x="' + iss.id + '">Apply to script</button>' +
           '<button class="btn sm ghost" data-do="dismissAq" data-v="' + a.id + '" data-x="' + iss.id + '">Dismiss</button></div>';
       }
       h += '</div>';
     });
+    if(!shown) h += '<div class="aq-empty">Nothing in this filter.</div>';
+  } else if(running){
+    h += '<div class="aq-empty">Dialling scenario pack…</div>';
   } else {
-    h += '<p class="mut" style="font-size:13px">No run yet. Start with Run auto-test.</p>';
+    h += '<div class="aq-empty">No run yet. Start with <b>Run auto-test</b> — five edge cases in under a second.</div>';
   }
   h += '</div>';
   return h;
@@ -5024,10 +5200,14 @@ function agentAutoQaPanel(a){
 
 function estimateRoiToday(){
   var domain = (DB.org && DB.org.sector) || "default";
-  var key = /collect|debt|payment/i.test(domain) ? "collections"
-    : /logist|deliver|ship/i.test(domain) ? "delivery"
-    : /appoint|health|clinic/i.test(domain) ? "appointments"
-    : /lead|sales|rfx/i.test(domain) ? "leads" : "default";
+  var blob = domain + " ";
+  (DB.agents || []).forEach(function(a){
+    blob += " " + (a.domainLabel || "") + " " + (a.domain || "") + " " + ((a.useIds || []).join(" "));
+  });
+  var key = /collect|debt|payment|invoice/i.test(blob) ? "collections"
+    : /logist|deliver|ship|rto/i.test(blob) ? "delivery"
+    : /appoint|health|clinic|kyc/i.test(blob) ? "appointments"
+    : /lead|sales|rfx/i.test(blob) ? "leads" : "default";
   var vpc = ROI_VALUE[key] || ROI_VALUE.default;
   var connected = 0, talkSecs = 0, answered = 0, dialed = 0;
   var outcomes = {};
@@ -5128,44 +5308,87 @@ var CALC_GUIDED = [
     ["yes","Yes"],["no","Later"] ] }
 ];
 
+function calcEstimateHtml(est){
+  var h = '<div class="lbl">Estimate preview</div>' +
+    '<div class="calc-live" data-calc="mrr">' + inr(est.mrr) + '<span class="unit">/mo</span></div>' +
+    '<div class="calc-cap">Not a binding quote. Ops emails commercial terms after review.</div>' +
+    '<div class="summ mt16" style="border:0;padding:0" data-calc="lines">';
+  est.lineItems.forEach(function(li){
+    h += '<div class="kv"><span class="k">' + esc(li.label) + '</span><span class="v">' + inr(li.amount) + '</span></div>';
+  });
+  h += '<div class="kv"><span class="k">Expected connected value</span><span class="v" data-calc="rev">' + inr(est.expectedRevenue) + '</span></div>';
+  h += '<div class="kv"><span class="k">Rough margin</span><span class="v" data-calc="margin">' + inr(est.margin) + '</span></div>';
+  h += '<div class="kv"><span class="k">Year-1 with setup</span><span class="v">' + inr(est.year1) + '</span></div>';
+  h += '</div>';
+  return h;
+}
+
+function patchCalcEstimate(){
+  var box = document.querySelector("[data-calc-sticky]");
+  if(!box) return false;
+  var est = quoteEngine(ensureCalc());
+  box.innerHTML = calcEstimateHtml(est);
+  var volL = document.querySelector("[data-calc-vol-label]");
+  if(volL) volL.textContent = num(ensureCalc().volume);
+  var talkL = document.querySelector("[data-calc-talk-label]");
+  if(talkL) talkL.textContent = num(ensureCalc().talkSecs) + "s";
+  return true;
+}
+
+function syncCalcFromDom(){
+  var c = ensureCalc();
+  var vol = document.getElementById("calcVol");
+  var talk = document.getElementById("calcTalk");
+  var cli = document.getElementById("calcCli");
+  if(vol) c.volume = Math.max(0, parseInt(vol.value, 10) || 0);
+  if(talk) c.talkSecs = Math.max(15, parseInt(talk.value, 10) || 90);
+  if(cli) c.clis = Math.max(1, parseInt(cli.value, 10) || 1);
+  var contact = document.getElementById("calcContact");
+  if(contact) c.contact = contact.value;
+}
+
 function viewCostCalc(opts){
   opts = opts || {};
   var c = ensureCalc();
   var forOps = !!opts.ops;
   var h = '<div class="calc-wrap">';
-  h += '<div class="calc-mode"><button class="btn sm' + (c.mode==="guided"?" on":"") + '" data-do="calcMode" data-v="guided">Guided</button>' +
-    '<button class="btn sm' + (c.mode==="manual"?" on":"") + '" data-do="calcMode" data-v="manual">Manual</button></div>';
+  h += '<div class="calc-mode" role="tablist" aria-label="Calculator mode">' +
+    '<button type="button" class="btn sm' + (c.mode==="guided"?" on":"") + '" data-do="calcMode" data-v="guided" role="tab" aria-selected="' + (c.mode==="guided") + '">Guided</button>' +
+    '<button type="button" class="btn sm' + (c.mode==="manual"?" on":"") + '" data-do="calcMode" data-v="manual" role="tab" aria-selected="' + (c.mode==="manual") + '">Manual</button></div>';
 
   if(c.mode === "guided" && c.step < CALC_GUIDED.length){
     var g = CALC_GUIDED[c.step];
+    h += '<div class="calc-progress" aria-hidden="true">';
+    for(var pi=0; pi<CALC_GUIDED.length; pi++){
+      h += '<i class="' + (pi < c.step ? "done" : (pi === c.step ? "on" : "")) + '"></i>';
+    }
+    h += '</div>';
     h += '<div class="card pad"><div class="lbl mb8">Question ' + (c.step+1) + ' of ' + CALC_GUIDED.length + '</div>' +
-      '<h3 style="font-size:16px" class="mb12">' + esc(g.q) + '</h3>';
+      '<h3 style="font-size:17px;letter-spacing:-.02em;text-wrap:balance" class="mb12">' + esc(g.q) + '</h3>';
     g.opts.forEach(function(o){
-      h += '<button class="pre-opt" style="margin-bottom:8px;width:100%;text-align:left" data-do="calcAns" data-v="' + g.id + '" data-x="' + o[0] + '">' +
+      var sel = c.answers[g.id] === o[0];
+      h += '<button type="button" class="calc-opt' + (sel?" on":"") + '" data-do="calcAns" data-v="' + g.id + '" data-x="' + o[0] + '">' +
         '<div class="t">' + esc(o[1]) + '</div></button>';
     });
-    if(c.step > 0) h += '<button class="btn ghost sm mt8" data-do="calcBack">Back</button>';
+    h += '<div class="row gap8 mt12">';
+    if(c.step > 0) h += '<button type="button" class="btn ghost sm" data-do="calcBack">Back</button>';
+    h += '<button type="button" class="btn ghost sm" data-do="calcMode" data-v="manual">Skip to manual</button></div>';
     h += '</div></div>';
     return h;
   }
 
   if(c.mode === "guided") guidedApplyAnswers(c);
   var est = quoteEngine(c);
-  h += '<div class="card pad mb16"><div class="lbl">Estimate preview</div>' +
-    '<div class="calc-live">' + inr(est.mrr) + '<span style="font-size:14px;font-weight:500;color:var(--mut)"> /mo</span></div>' +
-    '<div class="calc-cap">Not a binding quote. Ops will email commercial terms after review.</div>' +
-    '<div class="summ mt16" style="border:0;padding:0">';
-  est.lineItems.forEach(function(li){
-    h += '<div class="kv"><span class="k">' + esc(li.label) + '</span><span class="v">' + inr(li.amount) + '</span></div>';
-  });
-  h += '<div class="kv"><span class="k">Expected connected value / mo</span><span class="v">' + inr(est.expectedRevenue) + '</span></div>';
-  h += '<div class="kv"><span class="k">Rough margin vs estimate</span><span class="v">' + inr(est.margin) + '</span></div>';
-  h += '</div></div>';
-
-  h += '<div class="card pad mb16"><div class="grid2">';
-  h += '<div><div class="lbl mb8">Calls / month</div><input class="fld" type="number" id="calcVol" value="' + c.volume + '" data-do="calcField" data-v="volume"></div>';
-  h += '<div><div class="lbl mb8">Avg talk seconds</div><input class="fld" type="number" id="calcTalk" value="' + c.talkSecs + '" data-do="calcField" data-v="talkSecs"></div>';
-  h += '<div><div class="lbl mb8">CLI count</div><input class="fld" type="number" id="calcCli" value="' + c.clis + '" data-do="calcField" data-v="clis"></div>';
+  h += '<div class="calc-layout"><div>';
+  h += '<div class="card pad mb16">';
+  h += '<div class="calc-range"><div class="spread"><span class="lbl">Calls / month</span><span class="mono" data-calc-vol-label>' + num(c.volume) + '</span></div>' +
+    '<input type="range" min="200" max="100000" step="200" value="' + c.volume + '" data-do="calcSlide" data-v="volume" id="calcVolRange">' +
+    '<input class="fld" type="number" id="calcVol" min="0" value="' + c.volume + '" data-do="calcField" data-v="volume"></div>';
+  h += '<div class="calc-range"><div class="spread"><span class="lbl">Avg talk seconds</span><span class="mono" data-calc-talk-label>' + num(c.talkSecs) + 's</span></div>' +
+    '<input type="range" min="30" max="240" step="5" value="' + c.talkSecs + '" data-do="calcSlide" data-v="talkSecs" id="calcTalkRange">' +
+    '<input class="fld" type="number" id="calcTalk" min="15" value="' + c.talkSecs + '" data-do="calcField" data-v="talkSecs"></div>';
+  h += '<div class="grid2">';
+  h += '<div><div class="lbl mb8">CLI count</div><input class="fld" type="number" id="calcCli" min="1" value="' + c.clis + '" data-do="calcField" data-v="clis"></div>';
   h += '<div><div class="lbl mb8">Series</div><select class="fld" id="calcSeries" data-do="calcField" data-v="series">' +
     ["140","1600","1601"].map(function(s){ return '<option value="'+s+'"'+(c.series===s?" selected":"")+'>'+s+'</option>'; }).join("") +
     '</select></div>';
@@ -5177,26 +5400,35 @@ function viewCostCalc(opts){
       return '<option value="'+p[0]+'"'+(c.vertical===p[0]?" selected":"")+'>'+p[1]+'</option>';
     }).join("") + '</select></div>';
   h += '</div>';
-  h += '<div class="lbl mb8 mt16">Add-ons</div><div class="row gap8 wrap">';
+  h += '<div class="lbl mb8 mt16">Add-ons</div><div class="calc-addons">';
   (OPS.addons || []).forEach(function(ad){
     if(!ad.requestable) return;
     var on = c.addons.indexOf(ad.id) >= 0;
-    h += '<button class="btn sm' + (on?" pri":"") + '" data-do="calcToggleAd" data-v="' + ad.id + '">' + esc(ad.name) + '</button>';
+    h += '<button type="button" class="btn sm' + (on?" pri":"") + '" data-do="calcToggleAd" data-v="' + ad.id + '" aria-pressed="' + on + '">' + esc(ad.name) + '</button>';
   });
   h += '</div></div>';
 
   h += '<div class="card pad"><div class="lbl mb8">Contact for quote</div>' +
-    '<input class="fld mb12" id="calcContact" placeholder="you@company.in" value="' + esc(c.contact || (DB.user && DB.user.email) || "") + '">' +
-    '<button class="btn pri" data-do="' + (forOps ? "opsSaveQuote" : "submitQuote") + '">' +
+    '<input class="fld mb12" id="calcContact" type="email" autocomplete="email" placeholder="you@company.in" value="' + esc(c.contact || (DB.user && DB.user.email) || "") + '">' +
+    '<div class="row gap8 wrap"><button type="button" class="btn pri" data-do="' + (forOps ? "opsSaveQuote" : "submitQuote") + '">' +
     (forOps ? "Save to Quotes" : "Request a quote") + '</button>' +
-    (forOps ? '<button class="btn mt8" data-do="opsSaveSendQuote">Save &amp; send</button>' : "") +
-    '</div></div>';
+    (forOps ? '<button type="button" class="btn" data-do="opsSaveSendQuote">Save &amp; send</button>' : "") +
+    '</div><p class="faint mt12" style="font-size:12px;margin:0">We never treat this preview as a commercial commitment.</p></div>';
+
+  h += '</div><div class="calc-sticky" data-calc-sticky>' + calcEstimateHtml(est) + '</div></div></div>';
   return h;
 }
 
 function submitQuoteRequest(fromOps){
+  syncCalcFromDom();
   var c = ensureCalc();
   var contact = (document.getElementById("calcContact") && document.getElementById("calcContact").value) || c.contact || (DB.user && DB.user.email) || "";
+  contact = (contact || "").trim();
+  if(!contact || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(contact)){
+    toast("Add a valid email for the quote.", "bad");
+    var ce = document.getElementById("calcContact"); if(ce){ ce.focus(); ce.classList.add("bad"); }
+    return null;
+  }
   c.contact = contact;
   var est = quoteEngine(c);
   var q = {
@@ -5216,13 +5448,13 @@ function submitQuoteRequest(fromOps){
   if(!fromOps){
     if(!DB.quoteReqs) DB.quoteReqs = [];
     DB.quoteReqs.unshift({ id:q.id, status:q.status, at:q.at, mrr:est.mrr });
-    toast("Quote requested — Ops will email " + contact);
+    toast("Quote requested — Ops will email " + contact, "ok");
     logIt("Quote requested", inr(est.mrr) + "/mo estimate");
+    render();
   } else {
-    toast(q.status === "sent" ? ("Quote emailed to " + contact) : "Quote saved to inbox");
+    toast(q.status === "sent" ? ("Quote emailed to " + contact) : "Quote saved to inbox", "ok");
     logIt("Ops quote", q.status + " · " + contact);
   }
-  render();
   return q;
 }
 
@@ -5230,14 +5462,22 @@ function sendOpsQuote(qid){
   var q = null;
   (OPS.quotes || []).forEach(function(x){ if(x.id === qid) q = x; });
   if(!q) return;
+  var discEl = document.getElementById("quoteDisc");
+  var noteEl = document.getElementById("quoteNote");
+  if(discEl) q.discount = Math.max(0, parseInt(discEl.value, 10) || 0);
+  if(noteEl) q.note = noteEl.value || "";
   q.status = "sent";
   q.sentAt = new Date();
-  if(q.tenantId){
-    // reflect on customer quoteReqs if same workspace demo
-    (DB.quoteReqs || []).forEach(function(r){ if(r.id === q.id) r.status = "sent"; });
+  var net = Math.max(0, ((q.estimate && q.estimate.mrr) || 0) - (q.discount || 0));
+  (DB.quoteReqs || []).forEach(function(r){
+    if(r.id === q.id){ r.status = "sent"; r.mrr = net; }
+  });
+  if(q.tenantId && DB.org && q.tenantId === DB.org.tenantId && !(DB.quoteReqs || []).some(function(r){ return r.id === q.id; })){
+    if(!DB.quoteReqs) DB.quoteReqs = [];
+    DB.quoteReqs.unshift({ id:q.id, status:"sent", at:q.sentAt, mrr:net });
   }
-  toast("Quote emailed to " + (q.contact || "contact"));
-  logIt("Quote sent", q.contact + " · " + inr((q.estimate && q.estimate.mrr) || 0));
+  toast("Quote emailed to " + (q.contact || "contact"), "ok");
+  logIt("Quote sent", q.contact + " · " + inr(net));
   render();
 }
 
@@ -5256,20 +5496,34 @@ function viewOpsQuotes(){
     if(!q){ S.quoteView = null; }
     else {
       var e = q.estimate || {};
-      h += '<div class="card pad mb16"><div class="spread mb12"><b>' + esc(q.contact || "—") + '</b>' +
-        '<span class="pill">' + esc(q.status) + '</span></div>' +
-        '<div class="kv"><span class="k">Source</span><span class="v">' + esc(q.source) + '</span></div>' +
-        '<div class="kv"><span class="k">Volume</span><span class="v">' + num(e.volume) + ' · ' + num(e.talkSecs) + 's</span></div>' +
-        '<div class="kv"><span class="k">MRR estimate</span><span class="v">' + inr(e.mrr) + '</span></div>' +
-        '<div class="kv"><span class="k">Expected revenue</span><span class="v">' + inr(e.expectedRevenue) + '</span></div>' +
-        '<div class="kv"><span class="k">Margin</span><span class="v">' + inr(e.margin) + '</span></div>' +
-        '<div class="lbl mb8 mt16">Line items</div>';
+      var disc = q.discount || 0;
+      var netMrr = Math.max(0, (e.mrr || 0) - disc);
+      var netMargin = (e.expectedRevenue || 0) - netMrr;
+      h += '<div class="card pad mb16"><div class="spread mb12"><div><div class="aq-kicker">Quote</div><b style="font-size:17px">' + esc(q.contact || "—") + '</b>' +
+        '<div class="faint mt4">' + esc(q.source) + ' · ' + esc(ago(q.at)) + '</div></div>' +
+        '<span class="pill' + (q.status==="sent"?" ok":" warn") + '">' + esc(q.status) + '</span></div>';
+      h += '<div class="ops-quote-hero">' +
+        '<div class="m"><div class="k">MRR</div><div class="v">' + inr(netMrr) + '</div></div>' +
+        '<div class="m"><div class="k">Expected rev</div><div class="v">' + inr(e.expectedRevenue) + '</div></div>' +
+        '<div class="m"><div class="k">Margin</div><div class="v">' + inr(netMargin) + '</div></div></div>';
+      h += '<div class="kv"><span class="k">Volume</span><span class="v">' + num(e.volume) + ' · ' + num(e.talkSecs) + 's · ' + esc(e.series||"") + '</span></div>';
+      h += '<div class="lbl mb8 mt16">Line items</div>';
       (e.lineItems || []).forEach(function(li){
         h += '<div class="kv"><span class="k">' + esc(li.label) + '</span><span class="v">' + inr(li.amount) + '</span></div>';
       });
-      h += '<div class="row gap8 mt16">';
-      if(q.status !== "sent") h += '<button class="btn pri" data-do="sendQuote" data-v="' + q.id + '">Send quote</button>';
-      h += '<button class="btn ghost" data-do="opsQuotesList">Back</button></div></div>';
+      if(q.status !== "sent"){
+        h += '<div class="grid2 mt16"><div><div class="lbl mb8">Discount (₹ / mo)</div>' +
+          '<input class="fld" type="number" id="quoteDisc" min="0" value="' + disc + '"></div>' +
+          '<div><div class="lbl mb8">Internal note</div>' +
+          '<input class="fld" id="quoteNote" value="' + esc(q.note || "") + '" placeholder="Optional"></div></div>';
+        h += '<div class="row gap8 mt16"><button class="btn" data-do="saveQuoteEdits" data-v="' + q.id + '">Save edits</button>' +
+          '<button class="btn pri" data-do="sendQuote" data-v="' + q.id + '">Send quote</button>' +
+          '<button class="btn ghost" data-do="opsQuotesList">Back</button></div>';
+      } else {
+        if(disc) h += '<div class="kv mt12"><span class="k">Discount applied</span><span class="v">' + inr(disc) + '</span></div>';
+        h += '<div class="row gap8 mt16"><button class="btn ghost" data-do="opsQuotesList">Back</button></div>';
+      }
+      h += '</div>';
       return h;
     }
   }
@@ -8113,6 +8367,14 @@ document.addEventListener("change", function(e){
     act(t.getAttribute("data-do"), t.getAttribute("data-v") || t.value, t);
   }
 });
+document.addEventListener("input", function(e){
+  var t = e.target.closest("[data-do]");
+  if(!t) return;
+  var d = t.getAttribute("data-do");
+  if(d === "calcSlide" || d === "calcField"){
+    act(d, t.value, t);
+  }
+});
 document.addEventListener("keydown", function(e){
   var tag = (e.target && e.target.tagName) || "";
   var typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
@@ -8818,25 +9080,78 @@ function act(d, v, el){
     cB.step = Math.max(0, (cB.step || 0) - 1);
     render(); return;
   }
+  if(d === "aqFilt"){ S.aqFilt = v || "open"; render(); return; }
   if(d === "calcField"){
     var cF = ensureCalc();
     var field = el && el.getAttribute("data-v");
-    if(field === "volume" || field === "talkSecs" || field === "clis") cF[field] = parseInt(v, 10) || cF[field];
-    else if(field) cF[field] = v;
-    render(); return;
+    if(field === "volume" || field === "talkSecs" || field === "clis"){
+      var nF = parseInt(v, 10);
+      if(!isNaN(nF)) cF[field] = field === "talkSecs" ? Math.max(15, nF) : Math.max(field === "clis" ? 1 : 0, nF);
+      if(field === "volume"){
+        var rV = document.getElementById("calcVolRange"); if(rV) rV.value = String(cF.volume);
+      }
+      if(field === "talkSecs"){
+        var rT = document.getElementById("calcTalkRange"); if(rT) rT.value = String(cF.talkSecs);
+      }
+    } else if(field){
+      cF[field] = v;
+    }
+    if(!patchCalcEstimate()) render();
+    return;
+  }
+  if(d === "calcSlide"){
+    var cS = ensureCalc();
+    var fS = el && el.getAttribute("data-v");
+    var nS = parseInt(v, 10);
+    if(fS && !isNaN(nS)){
+      cS[fS] = nS;
+      if(fS === "volume"){ var iV = document.getElementById("calcVol"); if(iV) iV.value = String(nS); }
+      if(fS === "talkSecs"){ var iT = document.getElementById("calcTalk"); if(iT) iT.value = String(nS); }
+    }
+    patchCalcEstimate();
+    return;
   }
   if(d === "calcToggleAd"){
     var cT = ensureCalc();
     var ix = cT.addons.indexOf(v);
     if(ix >= 0) cT.addons.splice(ix, 1); else cT.addons.push(v);
-    render(); return;
+    if(el){
+      var on = cT.addons.indexOf(v) >= 0;
+      el.classList.toggle("pri", on);
+      el.setAttribute("aria-pressed", on ? "true" : "false");
+    }
+    if(!patchCalcEstimate()) render();
+    return;
   }
   if(d === "submitQuote"){ submitQuoteRequest(false); return; }
-  if(d === "opsSaveQuote"){ submitQuoteRequest(true); S.opsSub = null; S.aroute = "quotes"; return; }
-  if(d === "opsSaveSendQuote"){ var qs = submitQuoteRequest(true, "sent"); S.opsSub = null; S.aroute = "quotes"; S.quoteView = qs && qs.id; return; }
-  if(d === "opsNewQuote"){ S.opsSub = "calc"; S.quoteView = null; ensureCalc().mode = "manual"; ensureCalc().step = 0; ensureCalc().contact = ""; render(); return; }
+  if(d === "opsSaveQuote"){
+    var qSave = submitQuoteRequest(true);
+    if(!qSave) return;
+    S.opsSub = null; S.aroute = "quotes"; S.quoteView = qSave.id; render(); return;
+  }
+  if(d === "opsSaveSendQuote"){
+    var qs = submitQuoteRequest(true, "sent");
+    if(!qs) return;
+    S.opsSub = null; S.aroute = "quotes"; S.quoteView = qs.id; render(); return;
+  }
+  if(d === "opsNewQuote"){
+    S.opsSub = "calc"; S.quoteView = null;
+    var nc = ensureCalc();
+    nc.mode = "manual"; nc.step = 0; nc.contact = ""; nc.addons = []; nc.volume = 10000; nc.talkSecs = 90;
+    render(); return;
+  }
   if(d === "opsQuotesList"){ S.opsSub = null; S.quoteView = null; render(); return; }
   if(d === "openQuote"){ S.quoteView = v; S.opsSub = null; render(); return; }
+  if(d === "saveQuoteEdits"){
+    var qe = null;
+    (OPS.quotes || []).forEach(function(x){ if(x.id === v) qe = x; });
+    if(!qe) return;
+    var dEl = document.getElementById("quoteDisc");
+    var nEl = document.getElementById("quoteNote");
+    if(dEl) qe.discount = Math.max(0, parseInt(dEl.value, 10) || 0);
+    if(nEl) qe.note = nEl.value || "";
+    toast("Quote edits saved."); render(); return;
+  }
   if(d === "sendQuote"){ sendOpsQuote(v); return; }
 
   /* ---------- home ---------- */
