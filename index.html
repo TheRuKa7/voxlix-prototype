@@ -1941,23 +1941,22 @@ var OPS = {
       defaultOn:false, configKey:"knowledge", requestable:true, priceInr:4999, priceUnit:"mo",
       usageCap:"Fixed · +100 MB / 50 files",
       includedIn:[], group:"control" },
-    { id:"addon_advanced_models", name:"Runtime studio", kind:"addon",
-      desc:"STT/LLM/TTS controls and BYOK. Fixed monthly — heavy custom stacks need a quote.",
-      defaultOn:false, configKey:"advanced_models", requestable:true, priceInr:14999, priceUnit:"mo",
-      usageCap:"Fixed · studio + BYOK",
-      includedIn:["ultimate","ult_ent"], group:"control",
-      bundleOf:["addon_byok"] },
     { id:"addon_auto_qa", name:"Auto QA", kind:"addon",
       desc:"Scenario tests, self-heal, evals, staging, observability. Fixed monthly.",
       defaultOn:false, configKey:"auto_qa", requestable:true, priceInr:9999, priceUnit:"mo",
       usageCap:"Fixed · standard scenario pack",
       includedIn:["pro_ent","ult_ent"], group:"quality",
       bundleOf:["addon_evals","addon_observability","addon_staging","addon_quality_pack"] },
-    /* Absorbed into Runtime studio / Auto QA — kept for Ops flags, not customer requestables */
+    /* Internal-only — not sold; model stack is Ops-managed under fixed plan rates */
+    { id:"addon_advanced_models", name:"Runtime studio (legacy)", kind:"addon",
+      desc:"Deprecated customer SKU. Models are set by Ops on Runtime / Agents — billing stays prefixed plan rates.",
+      defaultOn:false, configKey:"advanced_models", requestable:false, hidden:true, opsOnly:true, priceInr:0, priceUnit:"mo",
+      includedIn:[], group:"internal" },
     { id:"addon_byok", name:"Bring your own keys", kind:"addon",
-      desc:"Absorbed into Runtime studio",
-      defaultOn:false, configKey:"byok", requestable:false, hidden:true, priceInr:0, priceUnit:"mo",
-      includedIn:["ultimate","ult_ent"], absorbedBy:"addon_advanced_models" },
+      desc:"Internal credential flag. Platform keys are Ops-managed; customers are not billed for model pickers.",
+      defaultOn:false, configKey:"byok", requestable:false, hidden:true, opsOnly:true, priceInr:0, priceUnit:"mo",
+      includedIn:[], group:"internal" },
+    /* Absorbed into Auto QA — kept for Ops flags, not customer requestables */
     { id:"addon_evals", name:"Evals & test suites", kind:"addon",
       desc:"Absorbed into Auto QA",
       defaultOn:false, configKey:"evals", requestable:false, hidden:true, priceInr:0, priceUnit:"mo",
@@ -2008,7 +2007,10 @@ function addonPrice(ad){
   return inr(ad.priceInr) + "/" + (ad.priceUnit || "mo");
 }
 function isCustomerAddon(ad){
-  return !!(ad && ad.requestable !== false && !ad.hidden && !ad.absorbedBy);
+  return !!(ad && ad.requestable !== false && !ad.hidden && !ad.absorbedBy && !ad.opsOnly);
+}
+function isOpsOnlyAddon(ad){
+  return !!(ad && (ad.opsOnly || ad.id === "addon_advanced_models" || ad.id === "addon_byok"));
 }
 function enableAddonWithBundle(t, addonId){
   if(!t || !addonId) return;
@@ -2290,8 +2292,8 @@ function orgHasAddon(id){
   return t ? tenantHas(t, id) : false;
 }
 function canUseRuntimeStudio(){
-  if(S.mode === "admin") return true;
-  return featOn("addon_advanced_models");
+  /* Model / STT / TTS selection is Ops-only — customers are billed at prefixed plan rates */
+  return S.mode === "admin";
 }
 function enabledAddons(t){
   ensureTenantFeatures(t);
@@ -2382,8 +2384,8 @@ function seedOps(){
       features:feats({
         addon_webhooks:true, addon_whatsapp:true, addon_api:true, addon_mcp:true,
         addon_crm:true, addon_compliance:true, multi_lang_auto:true, human_handoff:true,
-        addon_tools:true, addon_knowledge:true, addon_byok:true, addon_evals:true,
-        addon_observability:true, addon_staging:true, addon_advanced_models:true
+        addon_tools:true, addon_knowledge:true, addon_evals:true,
+        addon_observability:true, addon_staging:true, addon_auto_qa:true
       }),
       addonCfg:{
         whatsapp:{ number:"+91 90000 22222", template:"rfx_reminder_v2" },
@@ -2587,7 +2589,6 @@ function viewDebugMenu(){
   var mode = S.mode === "admin" ? "ops" : "customer";
   var orgPlan = (DB.org && DB.org.plan) || "trial";
   var t = currentTenant();
-  var studioOn = t ? !!t.features.addon_advanced_models : featOn("addon_advanced_models");
   var h = '<button class="dbg-fab" data-do="dbgToggle" title="Prototype debugger" aria-expanded="' + (S.debugOpen?"true":"false") + '">' +
     '<span class="lamp"></span>Debug</button>';
   if(!S.debugOpen) return h;
@@ -2630,13 +2631,13 @@ function viewDebugMenu(){
   });
   h += '</select></div>';
 
-  h += '<div class="dbg-sec"><div class="k">Feature shortcuts</div><div class="row gap6">';
-  h += '<button class="chip' + (studioOn?" on":"") + '" data-do="dbgStudio">' + (studioOn?"Studio on":"Studio off") + '</button>';
+  h += '<div class="dbg-sec"><div class="k">Theme</div><div class="row gap6">';
   h += '<button class="chip" data-do="theme" data-v="' + (S.theme==="light"?"dark":"light") + '">' + (S.theme==="light"?"Dark":"Light") + '</button>';
-  h += '</div></div>';
+  h += '</div><p class="faint" style="font-size:11px;margin:8px 0 0">Model / Runtime studio is Ops-only (switch Console → Ops).</p></div>';
 
   h += '<div class="dbg-meta">Screen <b>' + esc(S.screen) + '</b> · mode <b>' + esc(S.mode) + '</b> · role <b>' + esc(S.role) + '</b>' +
-    '<br>Org <b>' + esc(DB.org.name) + '</b> · plan <b>' + esc(orgPlan) + '</b> · tenant <b>' + esc(DB.org.tenantId||"—") + '</b></div>';
+    '<br>Org <b>' + esc(DB.org.name) + '</b> · plan <b>' + esc(orgPlan) + '</b> · tenant <b>' + esc(DB.org.tenantId||"—") + '</b>' +
+    (t ? ' · features on <b>' + Object.keys(t.features||{}).filter(function(k){ return t.features[k]; }).length + '</b>' : "") + '</div>';
   h += '</div>';
   return h;
 }
@@ -6111,8 +6112,7 @@ function agentScript(a, studio){
     h += runtimeStudioPanel(a, { scope:"customer" });
   } else {
     h += '<div class="studio-lock mb16"><div class="spread"><div><b>Runtime stack</b>' +
-      '<div class="mut mt4" style="font-size:13px">STT, model, and voice are set by Voxlix Ops for your plan. Request <b>Runtime studio</b> if you need to tune cost and latency yourself.</div></div>' +
-      '<button class="btn sm" data-do="reqStudio">Request add-on</button></div>' +
+      '<div class="mut mt4" style="font-size:13px">STT, model, and voice are set by Voxlix Ops for your plan. You are billed at prefixed rates — model pickers are not a customer add-on.</div></div></div>' +
       '<div class="faint mt12" style="font-size:12px">Current: ' + esc(a.stack.stt.name) + ' · ' + esc(a.stack.model.name) + ' · ' + esc(a.stack.tts.name) + '</div></div>';
   }
 
@@ -6875,7 +6875,7 @@ function setAddons(){
   var t = currentTenant();
   var plan = normalizePlan((t && t.plan) || (DB.org && DB.org.plan) || "trial");
   var h = '<div class="note mb16">' + I.shield +
-    '<span>Add-ons are <b>fixed monthly prices</b> with fixed included usage. Beyond the cap, contact the team for a quote (Settings → Plan). Cost calculator is Ops-only.</span></div>';
+    '<span>Add-ons control what is <b>visible and usable</b> in your workspace. Prices are fixed monthly. Beyond the included cap, contact the team (Settings → Plan). Model selection is managed by Voxlix Ops — not sold as an add-on.</span></div>';
   if(!t){
     return h + '<div class="card empty"><h3>No tenant linked</h3><p>Load the demo or sign in again.</p></div>';
   }
@@ -6905,7 +6905,7 @@ function setAddons(){
     h += customerAddonSurfaces(t);
   } else {
     h += '<div class="card empty mb16"><h3>No add-ons yet</h3>' +
-      '<p>Request API, CRM, Auto QA, or Runtime studio below — or upgrade to Pro for WhatsApp and Webhooks.</p></div>';
+      '<p>Request API, CRM, or Auto QA below — or upgrade to Pro for WhatsApp and Webhooks.</p></div>';
   }
 
   if(offList.length){
@@ -8463,7 +8463,7 @@ function viewOpsTenant(t){
   }
 
   if(tab === "settings"){
-    h += '<div class="note mb16">' + I.info + '<span><b>Hierarchy:</b> Platform default → Company override → Agent custom. Only one wins per agent. Ops (internal) sets this — customers never pick models without Runtime studio.</span></div>';
+    h += '<div class="note mb16">' + I.info + '<span><b>Hierarchy:</b> Platform default → Company override → Agent custom. Only one wins per agent. Ops sets models internally — customers never pick STT/LLM/TTS (prefixed billing rates).</span></div>';
     h += '<div class="card pad mb16"><div class="lbl mb8">Company settings mode</div>';
     h += '<div class="scope-pills mb12">';
     [["platform","Use platform defaults"],["company","Company override"],["agent","Allow agent custom"]].forEach(function(x){
@@ -8531,16 +8531,35 @@ function viewOpsTenant(t){
   }
 
   if(tab === "addons"){
-    h += '<p class="mut mb12" style="font-size:13px">Enable approved add-ons and save config. Pending requests appear on the Requests page.</p>';
-    h += '<div class="card pad">';
-    OPS.addons.forEach(function(a){
+    h += '<div class="note mb16">' + I.shield + '<span>Ops can enable <b>any</b> customer SKU for this tenant regardless of plan. Plan packaging only controls what the customer sees as included vs requestable. Model stack lives under Runtime / Agents — not sold as an add-on.</span></div>';
+    h += '<div class="lbl mb8">Customer SKUs</div><div class="card pad">';
+    OPS.addons.filter(isCustomerAddon).forEach(function(a){
       var st = addonStatus(t, a.id);
       var on = !!t.features[a.id];
+      var incl = addonIncludedIn(a, t.plan);
       h += '<div class="toggle-row"><div class="grow min0"><div class="t">' + esc(a.name) +
-        ' <span class="pill trunc-pill" style="margin-left:6px">' + esc(st) + '</span></div>' +
+        ' <span class="pill trunc-pill" style="margin-left:6px">' + esc(st) + '</span>' +
+        (incl ? ' <span class="pill ok trunc-pill" style="margin-left:6px">In plan</span>' : '') +
+        ' <span class="ops-price" style="font-size:12px;margin-left:6px">' + esc(addonPrice(a)) + '</span></div>' +
         '<div class="d">' + esc(a.desc) + '</div></div>' +
         '<button class="sw' + (on ? " on" : "") + '" data-do="tenfeat" data-v="' + t.id + ':' + a.id + '"></button></div>';
       if(on) h += addonConfigBlock(t, a);
+    });
+    h += '</div>';
+    h += '<div class="lbl mb8 mt16">Absorbed / internal flags</div><div class="card pad">';
+    OPS.addons.filter(function(a){ return !isCustomerAddon(a); }).forEach(function(a){
+      var on = !!t.features[a.id];
+      var parent = a.absorbedBy ? catalogById(a.absorbedBy) : null;
+      if(isOpsOnlyAddon(a)){
+        h += '<div class="toggle-row"><div class="grow min0"><div class="t faint">' + esc(a.name) +
+          '</div><div class="d">Not sold — set STT/LLM/TTS on Runtime / Agents · <span class="mono">' + esc(a.id) + '</span></div></div>' +
+          '<span class="pill trunc-pill">Ops Runtime</span></div>';
+        return;
+      }
+      var label = "Folded into " + (parent ? parent.name : "bundle");
+      h += '<div class="toggle-row"><div class="grow min0"><div class="t faint">' + esc(a.name) +
+        '</div><div class="d">' + esc(label) + ' · <span class="mono">' + esc(a.id) + '</span></div></div>' +
+        '<button class="sw' + (on ? " on" : "") + '" data-do="tenfeat" data-v="' + t.id + ':' + a.id + '"></button></div>';
     });
     h += '</div>';
   }
@@ -8548,7 +8567,7 @@ function viewOpsTenant(t){
   if(tab === "creds"){
     h += '<div class="card pad"><div class="spread mb12"><b>Credentials</b>' +
       '<button class="btn sm" data-do="addcred" data-v="' + t.id + '">Add</button></div>';
-    if(!t.credentials.length) h += '<p class="mut">No credentials stored. Enable BYOK to let this tenant bring keys.</p>';
+    if(!t.credentials.length) h += '<p class="mut">No credentials stored. Ops manages platform keys; customers are not offered BYOK as a product.</p>';
     t.credentials.forEach(function(c,i){
       h += '<div class="rcpt-r"><span><b>' + esc(c.kind) + '</b> · ' + esc(c.name) +
         '<div class="mono faint">' + esc(c.hint) + '</div></span>' +
@@ -8887,7 +8906,7 @@ function viewOpsUsage(){
 
 function viewOpsFeatures(){
   var h = '<div class="ph"><h2>Add-ons & features</h2>' +
-    '<p class="d">Global defaults for new tenants. Commercial SKUs are requestable and off by default. Approve on Requests, enable on the customer page.</p></div>';
+    '<p class="d">Customer SKUs gate what tenants see and use. Ops can enable any SKU per tenant. Model / STT / TTS selection is Ops-only under Runtime — not a commercial plugin.</p></div>';
 
   h += '<div class="ops-split">';
   h += '<div><span class="lbl">Product features</span><div class="card pad mt8">';
@@ -8908,15 +8927,16 @@ function viewOpsFeatures(){
       '<button class="sw' + (a.defaultOn ? " on" : "") + '" data-do="featdef" data-v="' + a.id + '"></button></div>';
   });
   h += '</div>';
-  h += '<div class="lbl mb8 mt16">Absorbed (internal flags)</div><div class="card pad">';
+  h += '<div class="lbl mb8 mt16">Absorbed / Ops-only (not sold)</div><div class="card pad">';
   OPS.addons.filter(function(a){ return !isCustomerAddon(a); }).forEach(function(a){
     var parent = a.absorbedBy ? catalogById(a.absorbedBy) : null;
+    var note = isOpsOnlyAddon(a) ? "Ops-only · models via Runtime tab" : ("folded into " + (parent ? parent.name : "—"));
     h += '<div class="toggle-row"><div class="grow min0"><div class="t faint">' + esc(a.name) +
-      '</div><div class="d">Internal · folded into ' + esc(parent ? parent.name : "—") +
+      '</div><div class="d">' + esc(note) +
       ' · <span class="mono">' + esc(a.id) + '</span></div></div></div>';
   });
   h += '</div>';
-  h += '<div class="note mt16">' + I.info + '<span>Ten customer SKUs. Approving Auto QA or Runtime studio enables absorbed children automatically.</span></div>';
+  h += '<div class="note mt16">' + I.info + '<span>Nine customer SKUs. Approving Auto QA enables absorbed children. Runtime studio / BYOK are not customer plugins.</span></div>';
   h += '</div></div>';
   return h;
 }
@@ -9509,14 +9529,7 @@ function act(d, v, el){
     return;
   }
   if(d === "dbgStudio"){
-    seedOps();
-    var st = currentTenant();
-    if(!st){ toast("No tenant linked.", "bad"); return; }
-    ensureTenantFeatures(st);
-    st.features.addon_advanced_models = !st.features.addon_advanced_models;
-    st.addonState.addon_advanced_models = st.features.addon_advanced_models ? "enabled" : "requestable";
-    render();
-    toast(st.features.addon_advanced_models ? "Runtime studio enabled" : "Runtime studio off");
+    toast("Model selection is Ops-only — switch Console → Ops and open Runtime / Agents.", "warn");
     return;
   }
   if(d === "ago"){ S.aroute = v; S.asub = null; S.ttab = "summary"; if(S.atab) S.atab.agent = null; S.opsMore = false; render(); return; }
@@ -9572,8 +9585,8 @@ function act(d, v, el){
     render(); return;
   }
   if(d === "reqStudio"){
-    S.route = "settings"; S.tab.set = "addons"; S.sub = null;
-    render(); toast("Request Runtime studio from Add-ons."); return;
+    toast("Models are managed by Voxlix Ops — not available as a customer add-on.", "warn");
+    return;
   }
   if(d === "reqFilt"){ S.reqFilt = v; render(); return; }
   if(d === "tenantStatus"){ S.tenantStatus = v; S.tenantPage = 0; render(); return; }
@@ -9626,17 +9639,30 @@ function act(d, v, el){
   if(d === "tenfeat"){
     var parts = v.split(":");
     var tn = tenantById(parts[0]);
-    if(tn){
+    var featId = parts[1];
+    if(tn && featId){
       ensureTenantFeatures(tn);
-      tn.features[parts[1]] = !tn.features[parts[1]];
-      var item = catalogById(parts[1]);
-      if(item && item.kind === "addon"){
-        tn.addonState[parts[1]] = tn.features[parts[1]] ? "enabled" : "requestable";
-        if(tn.features[parts[1]] && !tn.addonCfg[item.configKey]) tn.addonCfg[item.configKey] = {};
+      var item = catalogById(featId);
+      if(item && isOpsOnlyAddon(item) && (featId === "addon_advanced_models" || featId === "addon_byok")){
+        toast("Use Runtime / Agents tabs for models — not a customer SKU.", "warn");
+        return;
+      }
+      if(tn.features[featId]){
+        tn.features[featId] = false;
+        if(item && item.kind === "addon") tn.addonState[featId] = "requestable";
+        if(item && item.bundleOf){
+          item.bundleOf.forEach(function(cid){
+            tn.features[cid] = false;
+            tn.addonState[cid] = "requestable";
+          });
+        }
+      } else {
+        if(item && item.kind === "addon") enableAddonWithBundle(tn, featId);
+        else tn.features[featId] = true;
       }
     }
     render();
-    toast((tn && tn.features[parts[1]] ? "Enabled" : "Disabled") + " for " + (tn ? tn.name : "tenant") + ".");
+    toast((tn && tn.features[featId] ? "Enabled" : "Disabled") + " for " + (tn ? tn.name : "tenant") + ".");
     return;
   }
   if(d === "featdef"){
@@ -9798,7 +9824,6 @@ function act(d, v, el){
     var adOk = catalogById(rq.addonId);
     var msg = "Approved " + (adOk?adOk.name:"add-on") + " · " + addonPrice(adOk);
     if(rq.addonId === "addon_auto_qa") msg += " · Auto QA still needs Talk → Publish after apply";
-    if(rq.addonId === "addon_advanced_models") msg += " · BYOK included";
     render(); toast(msg, "ok"); return;
   }
   if(d === "rejectReq"){
@@ -10441,7 +10466,7 @@ function act(d, v, el){
   if(d === "agpreset"){
     var pp = v.split(":");
     var ap = agentById(pp[0]);
-    if(!ap || !canEditAgents() || !canUseRuntimeStudio()){ toast("Runtime studio is not enabled for this account.", "bad"); return; }
+    if(!ap || !canEditAgents() || !canUseRuntimeStudio()){ toast("Model stack is managed in Ops only.", "bad"); return; }
     applyPreset(ap, pp[1]);
     if(S.mode === "admin"){
       if(ap.stack.model) ap.model = ap.stack.model.id || ap.stack.model.name;
@@ -10459,7 +10484,7 @@ function act(d, v, el){
   if(d === "setstack"){
     var ss = v.split(":");
     var as2 = agentById(ss[0]); var part = ss[1]; var oid = ss[2];
-    if(!as2 || !canEditAgents() || !canUseRuntimeStudio()){ toast("Runtime studio is not enabled.", "bad"); return; }
+    if(!as2 || !canEditAgents() || !canUseRuntimeStudio()){ toast("Model stack is managed in Ops only.", "bad"); return; }
     ensureAgentStack(as2);
     var catalog = {
       stt:[
