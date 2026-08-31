@@ -931,6 +931,21 @@ hr.sep{border:0; border-top:1px solid var(--line); margin:20px 0;}
 }
 .camp-simple-drop .t{font-family:var(--display); font-weight:700; font-size:16px; margin-bottom:6px;}
 .camp-simple-drop input[type=file]{position:absolute; inset:0; opacity:0; cursor:pointer;}
+.ingest-steps{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;}
+.ingest-steps span{font-size:11.5px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);color:var(--faint);}
+.ingest-steps span.on{color:var(--ink);border-color:var(--acc);background:var(--acc-soft);font-weight:600;}
+.ingest-steps span.done{color:var(--ok-t);border-color:var(--ok-soft);}
+.ingest-rule-row{display:grid;grid-template-columns:1fr 110px 1fr auto;gap:8px;align-items:center;margin-bottom:8px;}
+.ingest-preview-split{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+@media(max-width:900px){.ingest-preview-split{grid-template-columns:1fr;}}
+.ingest-agent-card{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--panel);}
+.ingest-agent-card .n{font-family:var(--display);font-size:22px;font-weight:700;letter-spacing:-.02em;}
+.ingest-agent-card .k{font-size:12px;color:var(--mut);margin-top:4px;}
+.ingest-col-chk{display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:6px;}
+.ingest-sample-tbl{max-height:180px;overflow:auto;font-size:12px;}
+.ingest-banner{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:16px;}
+.ingest-banner .big{font-family:var(--display);font-size:24px;font-weight:700;letter-spacing:-.02em;}
+.mod-wide{max-width:min(920px,96vw);}
 .camp-adv{margin-top:8px;}
 .camp-adv summary{
   cursor:pointer; font-size:12.5px; font-weight:600; color:var(--tel); list-style:none;
@@ -1756,6 +1771,7 @@ html[data-mode="admin"] .top .ops-badge{max-width:min(220px,40vw); overflow:hidd
   <div class="amb-veil"></div>
 </div>
 <div id="root"></div>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script>
 /* ===== v2.js ===== */
 /* ============================================================
@@ -1828,7 +1844,7 @@ var DB = {
   user:{ name:"Rushil Kaul", email:"you@company.in", initials:"RK" },
   agents:[], campaigns:[], calls:[], numbers:[], testNums:[], blocks:[], dnc:[], team:[], audit:[],
   webhookLog:[], apiKeys:[], crmSync:{ last:null, status:"idle", pushed:0, failed:0 },
-  quoteReqs:[],
+  quoteReqs:[], listProfiles:[], ingestBatches:[],
   seq:1
 };
 
@@ -1895,6 +1911,7 @@ var OPS = {
     { id:"custom_usecases", name:"Custom use cases", kind:"product", desc:"Operator can add own call goals", defaultOn:true },
     { id:"postcall_learn", name:"Handle in script", kind:"product", desc:"Auto QA self-heal: suggest script fixes from real calls", defaultOn:true },
     { id:"excel_templates", name:"Daily Excel templates", kind:"product", desc:"Input template + current-status download", defaultOn:true },
+    { id:"universal_ingest", name:"Universal list ingest", kind:"product", desc:"Upload any sheet, save mapping, auto-route to agents", defaultOn:true },
     { id:"attempt_log", name:"Attempt log export", kind:"product", desc:"Retry and reschedule spreadsheet", defaultOn:true },
     { id:"multi_lang_auto", name:"Auto language switch", kind:"product", desc:"Detect and switch mid-call", defaultOn:false },
     { id:"human_handoff", name:"Live agent handoff", kind:"product", desc:"Warm transfer to human desk", defaultOn:false },
@@ -3175,28 +3192,536 @@ function downloadCsv(name, rows){
   setTimeout(function(){ URL.revokeObjectURL(el.href); }, 1200);
 }
 function parseSheetFile(file, fallbackCols, done){
-  if(!file){ done(fallbackCols || ["phone"], 0, ""); return; }
+  parseSheetFull(file, function(parsed){
+    if(!parsed || !parsed.headers){
+      done(fallbackCols || ["phone"], 0, file ? file.name : "");
+      return;
+    }
+    var cols = parsed.headers.slice();
+    if(cols.indexOf("phone") < 0){
+      var ph = suggestPhoneColumn(cols);
+      if(ph && cols.indexOf(ph) < 0) cols.unshift(ph);
+      else if(cols.indexOf("phone") < 0) cols.unshift("phone");
+    }
+    done(cols, parsed.rows ? parsed.rows.length : 0, parsed.fileName || (file ? file.name : ""));
+  });
+}
+
+/* ============================================================
+   UNIVERSAL LIST INGEST — parse, profiles, transform
+   ============================================================ */
+var INGEST_PHONE_ALIASES = ["phone","mobile","supplier_mobile","contact_phone","supplier_phone","mobile_no","phone_number","contact_mobile"];
+var INGEST_RULE_OPS = [
+  { id:"eq", label:"equals" }, { id:"neq", label:"not equals" },
+  { id:"contains", label:"contains" }, { id:"in", label:"in list" },
+  { id:"empty", label:"is empty" }, { id:"not_empty", label:"is not empty" },
+  { id:"date_within_days", label:"date within N days" }
+];
+
+function normalizeHeaderSig(headers){
+  return (headers || []).map(function(h){
+    return String(h || "").trim().toLowerCase().replace(/\s+/g, "_");
+  }).filter(Boolean);
+}
+function headerOverlap(a, b){
+  if(!a.length || !b.length) return 0;
+  var set = {};
+  a.forEach(function(x){ set[x] = 1; });
+  var hit = 0;
+  b.forEach(function(x){ if(set[x]) hit++; });
+  return hit / Math.max(a.length, b.length);
+}
+function parseCsvLine(line){
+  var out = [], cur = "", q = false;
+  for(var i = 0; i < line.length; i++){
+    var ch = line[i];
+    if(q){
+      if(ch === '"'){
+        if(line[i + 1] === '"'){ cur += '"'; i++; }
+        else q = false;
+      } else cur += ch;
+    } else if(ch === '"') q = true;
+    else if(ch === ","){ out.push(cur); cur = ""; }
+    else cur += ch;
+  }
+  out.push(cur);
+  return out.map(function(x){ return x.trim(); });
+}
+function parseCsvText(text){
+  var lines = String(text || "").split(/\r?\n/).filter(function(x){ return x.trim(); });
+  if(!lines.length) return { headers:[], rows:[] };
+  var headers = parseCsvLine(lines[0]);
+  var rows = [];
+  for(var i = 1; i < lines.length; i++){
+    var vals = parseCsvLine(lines[i]);
+    if(!vals.some(function(v){ return String(v).trim(); })) continue;
+    var row = {};
+    headers.forEach(function(h, j){ row[h] = vals[j] != null ? vals[j] : ""; });
+    rows.push(row);
+  }
+  return { headers:headers, rows:rows };
+}
+function parseSheetFull(file, done){
+  if(!file){ done(null); return; }
   var name = file.name || "list.csv";
   var isX = /\.xlsx?$/i.test(name);
-  if(isX){
-    /* Prototype: .xlsx accepted; row count estimated; headers from agent template. Production parses native sheets. */
-    var est = Math.max(10, Math.min(50000, Math.round((file.size || 12000) / 48)));
-    done(fallbackCols && fallbackCols.length ? fallbackCols : ["phone"], est, name);
-    return;
-  }
   if(typeof FileReader === "undefined"){
-    done(fallbackCols || ["phone"], 2500, name); return;
+    done({ headers:["phone"], rows:[], fileName:name }); return;
   }
   var reader = new FileReader();
   reader.onload = function(){
-    var text = String(reader.result || "");
-    var lines = text.split(/\r?\n/).filter(function(x){ return x.trim(); });
-    var cols = (lines[0] || "phone").split(",").map(function(x){ return x.trim().replace(/^"|"$/g,""); });
-    if(cols.indexOf("phone") < 0) cols.unshift("phone");
-    done(cols, Math.max(1, lines.length - 1), name);
+    try{
+      if(isX && typeof XLSX !== "undefined"){
+        var data = new Uint8Array(reader.result);
+        var wb = XLSX.read(data, { type:"array" });
+        var sheet = wb.Sheets[wb.SheetNames[0]];
+        var aoa = XLSX.utils.sheet_to_json(sheet, { header:1, defval:"" });
+        if(!aoa.length){ done({ headers:[], rows:[], fileName:name }); return; }
+        var headers = (aoa[0] || []).map(function(h){ return String(h || "").trim(); }).filter(function(h, i, arr){
+          return h || arr.length > 1;
+        });
+        var rows = [];
+        for(var r = 1; r < aoa.length; r++){
+          var line = aoa[r];
+          if(!line || !line.some(function(c){ return String(c).trim(); })) continue;
+          var row = {};
+          headers.forEach(function(h, j){ row[h] = line[j] != null ? String(line[j]) : ""; });
+          rows.push(row);
+        }
+        done({ headers:headers, rows:rows, fileName:name });
+        return;
+      }
+      var parsed = parseCsvText(String(reader.result || ""));
+      parsed.fileName = name;
+      done(parsed);
+    }catch(err){
+      done({ headers:["phone"], rows:[], fileName:name, error:String(err) });
+    }
   };
-  reader.onerror = function(){ done(fallbackCols || ["phone"], 2500, name); };
-  reader.readAsText(file);
+  reader.onerror = function(){ done({ headers:["phone"], rows:[], fileName:name }); };
+  if(isX) reader.readAsArrayBuffer(file);
+  else reader.readAsText(file);
+}
+function suggestPhoneColumn(headers){
+  var norm = {};
+  (headers || []).forEach(function(h){ norm[String(h).trim().toLowerCase().replace(/\s+/g, "_")] = h; });
+  for(var i = 0; i < INGEST_PHONE_ALIASES.length; i++){
+    if(norm[INGEST_PHONE_ALIASES[i]]) return norm[INGEST_PHONE_ALIASES[i]];
+  }
+  for(var j = 0; j < (headers || []).length; j++){
+    var low = String(headers[j]).toLowerCase();
+    if(low.indexOf("phone") >= 0 || low.indexOf("mobile") >= 0) return headers[j];
+  }
+  return headers && headers[0] ? headers[0] : "phone";
+}
+function ingestStorageKey(){
+  return "voxlix.listProfiles." + (DB.org.tenantId || "tn1");
+}
+function loadListProfilesFromStore(){
+  try{
+    var raw = localStorage.getItem(ingestStorageKey());
+    if(raw) return JSON.parse(raw);
+  }catch(e){}
+  return null;
+}
+function persistListProfiles(){
+  try{ localStorage.setItem(ingestStorageKey(), JSON.stringify(DB.listProfiles || [])); }catch(e){}
+}
+function getListProfiles(){
+  if(!DB.listProfiles || !DB.listProfiles.length){
+    var stored = loadListProfilesFromStore();
+    DB.listProfiles = stored || [];
+  }
+  if(!DB.listProfiles.length) seedListProfiles();
+  return DB.listProfiles;
+}
+function listProfileById(id){
+  return getListProfiles().filter(function(p){ return p.id === id; })[0] || null;
+}
+function saveListProfile(p){
+  getListProfiles();
+  var ix = DB.listProfiles.findIndex(function(x){ return x.id === p.id; });
+  if(ix >= 0) DB.listProfiles[ix] = p;
+  else DB.listProfiles.unshift(p);
+  persistListProfiles();
+  return p;
+}
+function deleteListProfile(id){
+  getListProfiles();
+  DB.listProfiles = DB.listProfiles.filter(function(p){ return p.id !== id; });
+  persistListProfiles();
+}
+function matchListProfile(headers){
+  var sig = normalizeHeaderSig(headers);
+  var best = null, bestScore = 0;
+  getListProfiles().forEach(function(p){
+    var score = headerOverlap(sig, p.headerSignature || []);
+    if(score >= 0.9 && score > bestScore){ best = p; bestScore = score; }
+  });
+  return best;
+}
+function normalizePhone(v){
+  var d = String(v == null ? "" : v).replace(/\D/g, "");
+  if(d.length > 10) d = d.slice(-10);
+  return d;
+}
+function isValidPhone(v){
+  var d = normalizePhone(v);
+  return d.length === 10 && d[0] >= "6" && d !== "0000000000";
+}
+function rowVal(row, col){
+  if(!col) return "";
+  return row[col] != null ? row[col] : "";
+}
+function parseDateVal(v){
+  if(!v && v !== 0) return null;
+  if(v instanceof Date) return v;
+  var s = String(v).trim();
+  if(!s) return null;
+  var d = new Date(s);
+  if(!isNaN(d.getTime())) return d;
+  var m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if(m) return new Date(+m[1], +m[2]-1, +m[3]);
+  return null;
+}
+function evalRule(row, rule, profile){
+  var col = rule.col;
+  var val = rowVal(row, col);
+  var sval = String(val == null ? "" : val).trim();
+  var target = rule.value != null ? String(rule.value) : "";
+  var op = rule.op || "eq";
+  if(op === "empty") return !sval;
+  if(op === "not_empty") return !!sval;
+  if(op === "eq") return sval.toLowerCase() === target.toLowerCase();
+  if(op === "neq") return sval.toLowerCase() !== target.toLowerCase();
+  if(op === "contains") return sval.toLowerCase().indexOf(target.toLowerCase()) >= 0;
+  if(op === "in"){
+    var parts = target.split(",").map(function(x){ return x.trim().toLowerCase(); }).filter(Boolean);
+    return parts.indexOf(sval.toLowerCase()) >= 0;
+  }
+  if(op === "date_within_days"){
+    var d = parseDateVal(val);
+    if(!d) return false;
+    var days = parseInt(target, 10) || 15;
+    var diff = (d.getTime() - Date.now()) / (1000*60*60*24);
+    return diff <= days;
+  }
+  return false;
+}
+function evalRuleGroup(row, group, profile){
+  if(!group || !group.rules || !group.rules.length) return true;
+  var join = (group.join || "and").toLowerCase();
+  if(join === "or"){
+    for(var i = 0; i < group.rules.length; i++){
+      if(evalRule(row, group.rules[i], profile)) return true;
+    }
+    return false;
+  }
+  for(var j = 0; j < group.rules.length; j++){
+    if(!evalRule(row, group.rules[j], profile)) return false;
+  }
+  return true;
+}
+function applyFilters(rows, profile){
+  var groups = profile.filters || [];
+  if(!groups.length) return rows.slice();
+  return rows.filter(function(row){
+    for(var i = 0; i < groups.length; i++){
+      if(!evalRuleGroup(row, groups[i], profile)) return false;
+    }
+    return true;
+  });
+}
+function evalRouteRules(row, rules, profile){
+  if(!rules || !rules.length) return true;
+  return evalRuleGroup(row, { join:"and", rules:rules }, profile);
+}
+function routeRow(row, profile){
+  if(profile.mode === "single") return profile.singleAgentId || "manual";
+  var routes = (profile.routes || []).slice().sort(function(a, b){
+    return (a.priority || 0) - (b.priority || 0);
+  });
+  for(var i = 0; i < routes.length; i++){
+    if(evalRouteRules(row, routes[i].rules, profile)) return routes[i].agentId;
+  }
+  return "manual";
+}
+function buildDedupeKey(row, keys, profile){
+  var phoneCol = profile.phoneColumn || "phone";
+  var parts = (keys || ["phone"]).map(function(k){
+    if(k === "phone") return normalizePhone(rowVal(row, phoneCol));
+    return String(rowVal(row, k)).trim().toLowerCase();
+  });
+  return parts.join("::");
+}
+function buildGroupKey(row, keys, profile){
+  if(!keys || !keys.length) return nid("g");
+  return keys.map(function(k){
+    if(k === "phone") return normalizePhone(rowVal(row, profile.phoneColumn));
+    return String(rowVal(row, k)).trim().toLowerCase();
+  }).join("::");
+}
+function defaultIngestProfile(headers, fileName){
+  var ph = suggestPhoneColumn(headers);
+  var sig = normalizeHeaderSig(headers);
+  var caller = [ph];
+  headers.forEach(function(h){
+    var low = String(h).toLowerCase();
+    if(h === ph) return;
+    if(low.indexOf("name") >= 0 || low.indexOf("contact") >= 0) caller.push(h);
+  });
+  var context = headers.filter(function(h){ return caller.indexOf(h) < 0; });
+  return {
+    id:nid("lp"), name:fileName ? fileName.replace(/\.[^.]+$/, "") + " template" : "New list template",
+    tenantId:DB.org.tenantId || "tn1", mode:"single",
+    headerSignature:sig, phoneColumn:ph, columnMap:{},
+    filters:[], dedupeKey:["phone"], groupBy:[],
+    callerFields:caller.slice(), contextFields:context.length ? context.slice() : ["*"],
+    routes:[], singleAgentId:null,
+    createdAt:new Date().toISOString(), lastUsedAt:null, sampleFileName:fileName || ""
+  };
+}
+function transformBatch(rows, profile){
+  var filtered = applyFilters(rows || [], profile);
+  var phoneCol = profile.phoneColumn || "phone";
+  var summary = {
+    rawRows:(rows || []).length, filteredRows:filtered.length,
+    invalidPhone:0, manualRows:0, dedupeRemoved:0,
+    callerCount:0, contextCount:0, savingsPct:0,
+    byAgent:{}
+  };
+  var routed = [];
+  filtered.forEach(function(row){
+    var agentId = routeRow(row, profile);
+    if(agentId === "manual"){ summary.manualRows++; return; }
+    var phone = normalizePhone(rowVal(row, phoneCol));
+    if(!isValidPhone(phone)){ summary.invalidPhone++; return; }
+    routed.push({ row:row, agentId:agentId, phone:phone });
+  });
+  var seen = {};
+  var deduped = [];
+  (profile.dedupeKey || ["phone"]).forEach(function(){});
+  routed.forEach(function(item){
+    var dk = buildDedupeKey(item.row, profile.dedupeKey || ["phone"], profile) + "::" + item.agentId;
+    if(seen[dk]){ summary.dedupeRemoved++; return; }
+    seen[dk] = 1;
+    deduped.push(item);
+  });
+  var groups = {};
+  deduped.forEach(function(item){
+    var gk = item.agentId + "::" + buildGroupKey(item.row, profile.groupBy, profile);
+    if(!groups[gk]){
+      groups[gk] = { agentId:item.agentId, phone:item.phone, rows:[], dedupeKey:buildDedupeKey(item.row, profile.dedupeKey || ["phone"], profile) };
+    }
+    groups[gk].rows.push(item.row);
+    if(!groups[gk].phone && item.phone) groups[gk].phone = item.phone;
+  });
+  var callerRows = [], contextRows = [], agentBatches = {};
+  Object.keys(groups).forEach(function(gk){
+    var g = groups[gk];
+    var callId = nid("call");
+    var callerObj = {
+      call_id:callId, phone:g.phone, agent_id:g.agentId,
+      dedupe_key:g.dedupeKey, line_count:g.rows.length
+    };
+    (profile.callerFields || []).forEach(function(f){
+      if(f === "phone") callerObj.phone = g.phone;
+      else callerObj[f] = rowVal(g.rows[0], f);
+    });
+    callerRows.push(callerObj);
+    g.rows.forEach(function(row, li){
+      var ctx = { call_id:callId, line_id:nid("ln"), agent_id:g.agentId };
+      var ctxFields = profile.contextFields || [];
+      if(ctxFields.indexOf("*") >= 0){
+        Object.keys(row).forEach(function(k){ ctx[k] = row[k]; });
+      } else {
+        ctxFields.forEach(function(f){ ctx[f] = rowVal(row, f); });
+      }
+      contextRows.push(ctx);
+    });
+    if(!agentBatches[g.agentId]){
+      agentBatches[g.agentId] = { agentId:g.agentId, callerRows:[], contextRows:[], lineCount:0 };
+      summary.byAgent[g.agentId] = { calls:0, lines:0, agentId:g.agentId };
+    }
+    agentBatches[g.agentId].callerRows.push(callerObj);
+    agentBatches[g.agentId].lineCount += g.rows.length;
+    summary.byAgent[g.agentId].calls++;
+    summary.byAgent[g.agentId].lines += g.rows.length;
+  });
+  summary.callerCount = callerRows.length;
+  summary.contextCount = contextRows.length;
+  summary.savingsPct = summary.rawRows ? Math.round((1 - summary.callerCount / summary.rawRows) * 1000) / 10 : 0;
+  return {
+    callerSheet:callerRows, contextSheet:contextRows,
+    summary:summary, agentBatches:agentBatches, profile:profile
+  };
+}
+function ingestCallerCsvRows(result){
+  var rows = [["call_id","phone","agent_id","dedupe_key","line_count"]];
+  (result.callerSheet || []).forEach(function(r){
+    rows.push([r.call_id, r.phone, r.agent_id, r.dedupe_key, r.line_count]);
+  });
+  return rows;
+}
+function ingestContextCsvRows(result){
+  if(!result.contextSheet || !result.contextSheet.length) return [["call_id","line_id","agent_id"]];
+  var keys = ["call_id","line_id","agent_id"];
+  Object.keys(result.contextSheet[0]).forEach(function(k){
+    if(keys.indexOf(k) < 0) keys.push(k);
+  });
+  var rows = [keys];
+  result.contextSheet.forEach(function(r){
+    rows.push(keys.map(function(k){ return r[k] != null ? r[k] : ""; }));
+  });
+  return rows;
+}
+function seedListProfiles(){
+  if(DB.listProfiles && DB.listProfiles.length) return;
+  var stored = loadListProfilesFromStore();
+  if(stored && stored.length){ DB.listProfiles = stored; return; }
+  var liveAgents = DB.agents.filter(function(a){ return a.status === "live"; });
+  var collectAg = liveAgents[0] ? liveAgents[0].id : null;
+  var profiles = [];
+  if(collectAg){
+    profiles.push({
+      id:"lp_collect_single", name:"Collections · phone + invoice",
+      tenantId:DB.org.tenantId || "tn1", mode:"single",
+      headerSignature:normalizeHeaderSig(["phone","contact_name","invoice_id","amount_due","due_date","contact_id"]),
+      phoneColumn:"phone", columnMap:{}, filters:[],
+      dedupeKey:["phone","invoice_id"], groupBy:[],
+      callerFields:["phone","contact_name","amount_due"], contextFields:["invoice_id","due_date","contact_id"],
+      routes:[], singleAgentId:collectAg,
+      createdAt:new Date().toISOString(), lastUsedAt:null, sampleFileName:"collections-sample.csv"
+    });
+  }
+  profiles.push({
+    id:"lp_omt_waterfall", name:"Post-PO OMT waterfall",
+    tenantId:DB.org.tenantId || "tn1", mode:"waterfall",
+    headerSignature:normalizeHeaderSig([
+      "spo_id","spo_item_id","supplier_id","supplier_name","Plant_Name","Supplier_Mobile",
+      "PO_Item_Status_Value","Supp_portal_status","final_cdd","EMS_item_Status_Value"
+    ]),
+    phoneColumn:"Supplier_Mobile", columnMap:{},
+    filters:[], dedupeKey:["phone"], groupBy:["supplier_id","Plant_Name"],
+    callerFields:["Supplier_Mobile","supplier_name","Plant_Name"],
+    contextFields:["spo_id","spo_item_id","PO_Item_Status_Value","Supp_portal_status","final_cdd","EMS_item_Status_Value"],
+    routes:[
+      { id:"r1", label:"Acceptance", priority:1, agentId:collectAg || "manual",
+        rules:[{ col:"PO_Item_Status_Value", op:"eq", value:"ACCEPTANCE_PENDING" }, { col:"Supp_portal_status", op:"eq", value:"No Action" }] },
+      { id:"r2", label:"Material ready", priority:2, agentId:collectAg || "manual",
+        rules:[{ col:"PO_Item_Status_Value", op:"in", value:"READY_FOR_PICKUP,PICK_UP_PENDING,OUT_FOR_PICKUP" }] },
+      { id:"r3", label:"CDD follow-up", priority:3, agentId:collectAg || "manual",
+        rules:[{ col:"final_cdd", op:"date_within_days", value:"15" }] },
+      { id:"r4", label:"Lead-time reminder", priority:4, agentId:collectAg || "manual",
+        rules:[{ col:"final_cdd", op:"not_empty", value:"" }] }
+    ],
+    singleAgentId:null, createdAt:new Date().toISOString(), lastUsedAt:null, sampleFileName:"omt-lite.csv"
+  });
+  DB.listProfiles = profiles;
+  persistListProfiles();
+}
+function generateOmtLiteCsv(){
+  var headers = ["spo_id","spo_item_id","supplier_id","supplier_name","Plant_Name","Supplier_Mobile",
+    "PO_Item_Status_Value","Supp_portal_status","final_cdd","EMS_item_Status_Value"];
+  var rows = [headers];
+  var statuses = ["ACCEPTANCE_PENDING","READY_FOR_PICKUP","ACCEPTED","ACCEPTANCE_PENDING"];
+  for(var i = 0; i < 48; i++){
+    var sid = "SUP" + (100 + (i % 12));
+    var plant = ["Mumbai Plant","Delhi DC","Chennai WH"][i % 3];
+    var phone = "98" + String(76000000 + (i % 12)).slice(-8);
+    rows.push([
+      "PO" + (4000 + i), "LN" + (9000 + i), sid, "Vendor " + sid, plant, phone,
+      statuses[i % statuses.length],
+      i % 4 === 0 ? "No Action" : "Accepted",
+      "2026-09-" + String(1 + (i % 20)).padStart(2, "0"),
+      i % 5 === 0 ? "PACKED" : ""
+    ]);
+  }
+  return rows;
+}
+function openIngestModal(opts){
+  opts = opts || {};
+  S.modal = {
+    k:"ingest", step:opts.step != null ? opts.step : 0,
+    fileName:opts.fileName || "", headers:opts.headers || [], rows:opts.rows || [],
+    profile:opts.profile || null, profileId:opts.profileId || null,
+    transform:opts.transform || null, saveProfile:opts.saveProfile !== false
+  };
+  S._modalKeep = false;
+  render();
+}
+function openIngestReview(transform, profile, fileName){
+  S.modal = { k:"ingestReview", transform:transform, profile:profile, fileName:fileName || "" };
+  S._modalKeep = false;
+  render();
+}
+function syncIngestModalFromDom(m){
+  if(!m || !m.profile) return;
+  var p = m.profile;
+  var nm = val("ingname");
+  if(nm) p.name = nm;
+  var ph = val("ingphone");
+  if(ph) p.phoneColumn = ph;
+  if(m.step >= 5 && p.mode === "single"){
+    var sag = val("ingsingleag");
+    if(sag) p.singleAgentId = sag;
+  }
+}
+function formatDialPhone(p){
+  var d = normalizePhone(p);
+  if(d.length !== 10) return String(p || "");
+  return "+91 " + d.slice(0,5) + " " + d.slice(5);
+}
+function launchIngestCampaigns(transform, profile, fileName){
+  var batches = transform.agentBatches || {};
+  var keys = Object.keys(batches).filter(function(aid){ return aid && aid !== "manual"; });
+  if(!keys.length){ toast("No calls to place after routing.", "bad"); return; }
+  var batchId = nid("ib");
+  var contextByCall = {};
+  (transform.contextSheet || []).forEach(function(ctx){
+    if(!contextByCall[ctx.call_id]) contextByCall[ctx.call_id] = [];
+    contextByCall[ctx.call_id].push(ctx);
+  });
+  var launched = [];
+  keys.forEach(function(aid){
+    var batch = batches[aid];
+    var ag = agentById(aid);
+    if(!ag || ag.status !== "live") return;
+    var gate = runGate(batch.callerRows.length, ag.cls);
+    var kept = gate.total - gate.dnd - gate.dupe - gate.bad - gate.blocked;
+  var dialRows = batch.callerRows.slice(0, kept).map(function(r){
+      return { call_id:r.call_id, phone:r.phone, agent_id:aid, meta:r, context:contextByCall[r.call_id] || [] };
+    });
+    var camp = {
+      id:nid("c"), name:(profile.name || "Ingest") + " · " + ag.name,
+      agentId:aid, status:"running", total:dialRows.length, done:0, answered:0, won:0, results:{},
+      gate:gate, started:new Date(), ingestBatchId:batchId, ingestProfileId:profile.id,
+      dialRows:dialRows, dialIdx:0, contextByCall:contextByCall
+    };
+    DB.campaigns.unshift(camp);
+    launched.push(camp);
+    runCampaign(camp);
+  });
+  DB.ingestBatches = DB.ingestBatches || [];
+  DB.ingestBatches.unshift({
+    id:batchId, profileId:profile.id, at:new Date(), fileName:fileName || "",
+    rawRows:transform.summary.rawRows, callerRows:transform.callerSheet.length,
+    contextRows:transform.contextSheet.length, routeSummary:transform.summary.byAgent
+  });
+  logIt("Universal ingest", (profile.name || "List") + " · " + num(transform.summary.callerCount) + " calls across " + launched.length + " agents");
+  S.modal = null; S._modalKeep = false;
+  S.route = "campaigns"; S.sub = launched[0] ? launched[0].id : null;
+  render();
+  toast("Calling started — " + launched.length + " campaign" + (launched.length > 1 ? "s" : "") + " from ingest.", "ok");
+}
+function runIngestTransform(modal){
+  var profile = modal.profile;
+  if(!profile) return null;
+  profile.headerSignature = normalizeHeaderSig(modal.headers || []);
+  profile.phoneColumn = profile.phoneColumn || suggestPhoneColumn(modal.headers);
+  profile.lastUsedAt = new Date().toISOString();
+  if(modal.saveProfile) saveListProfile(profile);
+  return transformBatch(modal.rows || [], profile);
 }
 function statusLabel(st){
   return ({
@@ -6490,6 +7015,20 @@ function viewCampaigns(){
     (canRunCampaigns() ? '<button class="btn pri" data-do="newcamp">' + I.plus + ' Start calling</button>' : '') + '</div>';
 
   if(liveAgents.length && canRunCampaigns()){
+    if(featOn("universal_ingest")){
+      h += '<div class="card pad mb16" style="border-color:var(--acc-soft)">';
+      h += '<div class="lbl mb8">Universal upload</div>';
+      h += '<h3 style="font-size:20px;margin-bottom:6px;letter-spacing:-.02em">Upload any sheet</h3>';
+      h += '<p class="mut mb16" style="font-size:13.5px">One-time column setup. Next upload auto-matches and routes to the right agents — caller sheet + context sheet.</p>';
+      h += '<div class="camp-simple-drop" style="margin-top:0">';
+      h += '<div class="t">Drop Excel or CSV</div>';
+      h += '<div class="faint" style="font-size:13px;margin-bottom:14px">Any columns · saved template on first setup</div>';
+      h += '<input type="file" accept=".csv,.xlsx,.xls" data-do="univsheet">';
+      h += '<div class="row gap8" style="justify-content:center;position:relative;z-index:1;pointer-events:none">';
+      h += '<button class="btn sm" data-do="openingest" style="pointer-events:auto">Configure template</button>';
+      h += '<button class="btn sm" data-do="ingdemo" style="pointer-events:auto">OMT sample</button>';
+      h += '</div></div></div>';
+    }
     h += '<div class="card pad mb16">';
     h += '<div class="lbl mb8">Start today’s calls</div>';
     h += '<h3 style="font-size:20px;margin-bottom:6px;letter-spacing:-.02em">Upload today’s list</h3>';
@@ -6726,7 +7265,7 @@ function callTable(list){
    ============================================================ */
 var SET_TABS = [
   ["org","Company"],["nums","Numbers"],["test","Test numbers"],["dnc","Do-not-call"],
-  ["blocks","Reusable blocks"],["addons","Add-ons"],["team","People"],["bill","Plan"],["rec","Compliance record"]
+  ["blocks","Reusable blocks"],["addons","Add-ons"],["lists","List templates"],["team","People"],["bill","Plan"],["rec","Compliance record"]
 ];
 
 function viewSettings(){
@@ -6745,6 +7284,7 @@ function viewSettings(){
   if(tab === "dnc")    h += setDnc();
   if(tab === "blocks") h += setBlocks();
   if(tab === "addons") h += setAddons();
+  if(tab === "lists" && featOn("universal_ingest")) h += setListTemplates();
   if(tab === "team")    h += setTeam();
   if(tab === "bill")   h += setBill();
   if(tab === "rec")    h += setRec();
@@ -6795,6 +7335,30 @@ function setDnc(){
     h += '<tr><td class="mono"><b>' + esc(x.num) + '</b></td><td class="mut">' + esc(x.reason) + '</td>' +
       '<td class="mut">' + esc(ago(x.at)) + '</td>' +
       '<td style="text-align:right"><button class="btn sm ghost" data-do="rmdnc" data-v="' + x.id + '">Remove</button></td></tr>';
+  });
+  h += '</tbody></table></div>';
+  return h;
+}
+
+function setListTemplates(){
+  getListProfiles();
+  var h = '<div class="note mb16">' + I.info + '<span>Saved list templates auto-apply when you re-upload a sheet with the same headers.</span></div>';
+  h += '<div class="row gap8 mb16"><button class="btn pri" data-do="openingest">New template</button>';
+  h += '<button class="btn" data-do="ingdemo">Download OMT sample CSV</button></div>';
+  if(!DB.listProfiles.length){
+    return h + '<div class="card empty"><h3>No templates yet</h3><p>Upload any sheet from Campaigns to create one.</p></div>';
+  }
+  h += '<div class="card"><table class="tbl"><thead><tr><th>Name</th><th>Mode</th><th>Columns</th><th>Last used</th><th></th></tr></thead><tbody>';
+  DB.listProfiles.forEach(function(p){
+    h += '<tr><td><b>' + esc(p.name) + '</b><div class="faint" style="font-size:12px">' + esc(p.sampleFileName || "") + '</div></td>';
+    h += '<td>' + esc(p.mode === "waterfall" ? "Waterfall" : "Single agent") + '</td>';
+    h += '<td class="mut">' + num((p.headerSignature||[]).length) + '</td>';
+    h += '<td class="mut">' + (p.lastUsedAt ? esc(ago(p.lastUsedAt)) : "Never") + '</td>';
+    h += '<td style="text-align:right;white-space:nowrap">';
+    h += '<button class="btn sm" data-do="editlistprof" data-v="' + p.id + '">Edit</button> ';
+    h += '<button class="btn sm ghost" data-do="duplistprof" data-v="' + p.id + '">Duplicate</button> ';
+    h += '<button class="btn sm ghost" data-do="rmlistprof" data-v="' + p.id + '">Delete</button>';
+    h += '</td></tr>';
   });
   h += '</tbody></table></div>';
   return h;
@@ -7280,6 +7844,241 @@ function viewDrawer(){
   return h;
 }
 
+function ingestStepLabels(){
+  return ["Upload","Map","Filter","Dedupe","Caller/Context","Route","Preview"];
+}
+function renderIngestSampleTable(headers, rows){
+  var h = '<div class="ingest-sample-tbl"><table class="tbl"><thead><tr>';
+  (headers || []).slice(0, 8).forEach(function(c){ h += '<th>' + esc(c) + '</th>'; });
+  h += '</tr></thead><tbody>';
+  (rows || []).slice(0, 5).forEach(function(row){
+    h += '<tr>';
+    (headers || []).slice(0, 8).forEach(function(c){
+      h += '<td class="mono faint">' + esc(String(row[c] != null ? row[c] : "").slice(0, 24)) + '</td>';
+    });
+    h += '</tr>';
+  });
+  h += '</tbody></table></div>';
+  return h;
+}
+function viewIngestModal(m){
+  var steps = ingestStepLabels();
+  var p = m.profile || defaultIngestProfile(m.headers, m.fileName);
+  if(!m.profile) m.profile = p;
+  var h = '<div class="pad-lg mod-wide">';
+  h += '<div class="spread mb8"><h3 style="font-size:20px;letter-spacing:-.02em">Universal list setup</h3>' +
+    '<button class="btn ghost sm" data-do="closemod">' + I.x + '</button></div>';
+  h += '<div class="ingest-steps">';
+  steps.forEach(function(lab, i){
+    h += '<span class="' + (i === m.step ? "on" : "") + (i < m.step ? " done" : "") + '">' + (i+1) + ' · ' + esc(lab) + '</span>';
+  });
+  h += '</div>';
+
+  if(m.step === 0){
+    h += '<p class="mut mb12">Drop any Excel or CSV. We detect columns and sample rows.</p>';
+    h += '<div class="camp-simple-drop" style="margin-top:0">';
+    if(m.fileName){
+      h += '<div class="t">' + esc(m.fileName) + '</div>';
+      h += '<div class="faint" style="font-size:13px;margin-bottom:10px">' + num((m.rows||[]).length) + ' rows · ' + (m.headers||[]).length + ' columns</div>';
+    } else {
+      h += '<div class="t">Drop your sheet</div>';
+      h += '<div class="faint" style="font-size:13px;margin-bottom:10px">Excel (.xlsx) or CSV</div>';
+    }
+    h += '<input type="file" accept=".csv,.xlsx,.xls" data-do="ingfile">';
+    h += '<div class="row gap8" style="justify-content:center;position:relative;z-index:1;pointer-events:none">';
+    h += '<button class="btn sm" data-do="ingdemo" style="pointer-events:auto">Try OMT sample CSV</button>';
+    h += '</div></div>';
+    if(m.headers && m.headers.length) h += renderIngestSampleTable(m.headers, m.rows);
+    var matched = m.profileId ? listProfileById(m.profileId) : matchListProfile(m.headers || []);
+    if(matched && m.fileName){
+      h += '<div class="note ok mt12">' + I.tick + '<span>Matched saved template: <b>' + esc(matched.name) + '</b></span></div>';
+    }
+    h += '<div class="row gap8 mt16" style="justify-content:flex-end">';
+    h += '<button class="btn" data-do="closemod">Cancel</button>';
+    h += '<button class="btn pri" data-do="ingest" data-v="next"' + (m.fileName ? "" : " disabled") + '>Next</button></div>';
+  }
+
+  if(m.step === 1){
+    h += '<p class="mut mb12">Map the phone column. Other fields can stay as-is on the context sheet.</p>';
+    h += '<div class="lbl mb8">Template name</div>';
+    h += '<input class="fld mb12" id="ingname" value="' + esc(p.name || "") + '">';
+    h += '<div class="lbl mb8">Phone column *</div>';
+    h += '<select class="fld mb12" id="ingphone" data-do="ingsel" data-v="phone">';
+    (m.headers || []).forEach(function(c){
+      h += '<option' + (p.phoneColumn === c ? " selected" : "") + '>' + esc(c) + '</option>';
+    });
+    h += '</select>';
+    if(m.headers && m.headers.length) h += renderIngestSampleTable(m.headers, m.rows);
+    h += '<div class="row gap8 mt16" style="justify-content:flex-end">';
+    h += '<button class="btn" data-do="ingest" data-v="back">Back</button>';
+    h += '<button class="btn pri" data-do="ingest" data-v="next">Next</button></div>';
+  }
+
+  if(m.step === 2){
+  h += '<p class="mut mb12">Optional filters — only matching rows are dialled.</p>';
+    var fg = (p.filters && p.filters[0]) ? p.filters[0] : { join:"and", rules:[] };
+    if(!fg.rules.length) fg.rules.push({ col:(m.headers||[])[0] || "", op:"eq", value:"" });
+    h += '<div id="ingfilters">';
+    fg.rules.forEach(function(rule, ri){
+      h += '<div class="ingest-rule-row">';
+      h += '<select class="fld" data-do="ingrule" data-v="col:' + ri + '">';
+      (m.headers||[]).forEach(function(c){
+        h += '<option' + (rule.col === c ? " selected" : "") + '>' + esc(c) + '</option>';
+      });
+      h += '</select>';
+      h += '<select class="fld" data-do="ingrule" data-v="op:' + ri + '">';
+      INGEST_RULE_OPS.forEach(function(op){
+        h += '<option value="' + op.id + '"' + (rule.op === op.id ? " selected" : "") + '>' + esc(op.label) + '</option>';
+      });
+      h += '</select>';
+      h += '<input class="fld" data-do="ingrule" data-v="val:' + ri + '" value="' + esc(rule.value || "") + '" placeholder="Value">';
+      h += '<button class="btn sm ghost" data-do="ingrule" data-v="rm:' + ri + '">' + I.x + '</button></div>';
+    });
+    h += '</div>';
+    h += '<button class="btn sm" data-do="ingrule" data-v="add">+ Add rule</button>';
+    h += '<div class="row gap8 mt16" style="justify-content:flex-end">';
+    h += '<button class="btn" data-do="ingest" data-v="back">Back</button>';
+    h += '<button class="btn pri" data-do="ingest" data-v="next">Next</button></div>';
+  }
+
+  if(m.step === 3){
+    h += '<p class="mut mb12">Dedupe key controls uniqueness. Use phone + reason when one contact can be called for different cases.</p>';
+    h += '<div class="lbl mb8">Dedupe key columns</div><div class="mb12">';
+    (m.headers||[]).forEach(function(c){
+      var on = (p.dedupeKey || []).indexOf(c) >= 0 || (c === p.phoneColumn && (p.dedupeKey||[]).indexOf("phone") >= 0);
+      var key = c === p.phoneColumn ? "phone" : c;
+      h += '<label class="ingest-col-chk"><input type="checkbox" data-do="ingdedupe" data-v="' + esc(key) + '"' + (on ? " checked" : "") + '> ' + esc(c) + (c === p.phoneColumn ? ' <span class="pill">phone</span>' : '') + '</label>';
+    });
+    h += '</div><div class="lbl mb8">Group into one call by (optional)</div><div class="mb12">';
+    (m.headers||[]).forEach(function(c){
+      var gon = (p.groupBy || []).indexOf(c) >= 0;
+      h += '<label class="ingest-col-chk"><input type="checkbox" data-do="inggroup" data-v="' + esc(c) + '"' + (gon ? " checked" : "") + '> ' + esc(c) + '</label>';
+    });
+    h += '</div>';
+    h += '<div class="row gap8 mt16" style="justify-content:flex-end">';
+    h += '<button class="btn" data-do="ingest" data-v="back">Back</button>';
+    h += '<button class="btn pri" data-do="ingest" data-v="next">Next</button></div>';
+  }
+
+  if(m.step === 4){
+    h += '<p class="mut mb12">Caller sheet = one row per dial. Context sheet = line detail for the agent.</p>';
+    h += '<div class="ingest-preview-split"><div><div class="lbl mb8">On caller sheet</div>';
+    (m.headers||[]).forEach(function(c){
+      var on = (p.callerFields || []).indexOf(c) >= 0 || c === p.phoneColumn;
+      h += '<label class="ingest-col-chk"><input type="checkbox" data-do="ingcaller" data-v="' + esc(c) + '"' + (on ? " checked" : "") + '> ' + esc(c) + '</label>';
+    });
+    h += '</div><div><div class="lbl mb8">On context sheet</div>';
+    (m.headers||[]).forEach(function(c){
+      var on = (p.contextFields || []).indexOf(c) >= 0 || (p.contextFields || []).indexOf("*") >= 0;
+      h += '<label class="ingest-col-chk"><input type="checkbox" data-do="ingcontext" data-v="' + esc(c) + '"' + (on ? " checked" : "") + '> ' + esc(c) + '</label>';
+    });
+    h += '</div></div>';
+    h += '<div class="row gap8 mt16" style="justify-content:flex-end">';
+    h += '<button class="btn" data-do="ingest" data-v="back">Back</button>';
+    h += '<button class="btn pri" data-do="ingest" data-v="next">Next</button></div>';
+  }
+
+  if(m.step === 5){
+    var live = DB.agents.filter(function(a){ return a.status === "live"; });
+    h += '<p class="mut mb12">Single agent for the whole list, or waterfall rules (first match wins).</p>';
+    h += '<div class="row gap8 mb12">';
+    h += '<button class="btn' + (p.mode === "single" ? " pri" : "") + '" data-do="ingmode" data-v="single">Single agent</button>';
+    h += '<button class="btn' + (p.mode === "waterfall" ? " pri" : "") + '" data-do="ingmode" data-v="waterfall">Waterfall</button></div>';
+    if(p.mode === "single"){
+      h += '<div class="lbl mb8">Agent</div><select class="fld mb12" id="ingsingleag">';
+      live.forEach(function(a){
+        h += '<option value="' + a.id + '"' + (p.singleAgentId === a.id ? " selected" : "") + '>' + esc(a.name) + '</option>';
+      });
+      h += '</select>';
+    } else {
+      if(!p.routes || !p.routes.length){
+        p.routes = [{ id:nid("rt"), label:"Route 1", priority:1, agentId:live[0] ? live[0].id : "", rules:[] }];
+      }
+      p.routes.forEach(function(rt, ri){
+        h += '<div class="card pad mb12" style="box-shadow:none"><div class="spread mb8"><b>' + esc(rt.label || ("Route " + (ri+1))) + '</b>' +
+          '<span class="faint">Priority ' + (rt.priority || ri+1) + '</span></div>';
+        h += '<div class="lbl mb8">Agent</div><select class="fld mb8" data-do="ingroute" data-v="ag:' + ri + '">';
+        live.forEach(function(a){
+          h += '<option value="' + a.id + '"' + (rt.agentId === a.id ? " selected" : "") + '>' + esc(a.name) + '</option>';
+        });
+        h += '</select>';
+        if(!rt.rules || !rt.rules.length) rt.rules = [{ col:(m.headers||[])[0]||"", op:"eq", value:"" }];
+        rt.rules.forEach(function(rule, rri){
+          h += '<div class="ingest-rule-row"><select class="fld" data-do="ingroute" data-v="rcol:' + ri + ':' + rri + '">';
+          (m.headers||[]).forEach(function(c){
+            h += '<option' + (rule.col === c ? " selected" : "") + '>' + esc(c) + '</option>';
+          });
+          h += '</select><select class="fld" data-do="ingroute" data-v="rop:' + ri + ':' + rri + '">';
+          INGEST_RULE_OPS.forEach(function(op){
+            h += '<option value="' + op.id + '"' + (rule.op === op.id ? " selected" : "") + '>' + esc(op.label) + '</option>';
+          });
+          h += '</select><input class="fld" data-do="ingroute" data-v="rval:' + ri + ':' + rri + '" value="' + esc(rule.value||"") + '"></div>';
+        });
+        h += '<button class="btn sm" data-do="ingroute" data-v="addrule:' + ri + '">+ Rule</button></div>';
+      });
+      h += '<button class="btn sm" data-do="ingroute" data-v="add">+ Add route</button>';
+    }
+    h += '<div class="row gap8 mt16" style="justify-content:flex-end">';
+    h += '<button class="btn" data-do="ingest" data-v="back">Back</button>';
+    h += '<button class="btn pri" data-do="ingest" data-v="preview">Preview</button></div>';
+  }
+
+  if(m.step === 6){
+    var tr = m.transform || runIngestTransform(m);
+    m.transform = tr;
+    if(!tr){ h += '<div class="note warn">Could not transform. Check phone column and routes.</div>'; }
+    else {
+      var sm = tr.summary;
+      h += '<div class="ingest-banner"><div class="big">' + num(sm.callerCount) + ' calls</div>';
+      h += '<div class="mut">from ' + num(sm.rawRows) + ' lines · ' + sm.savingsPct + '% fewer dials than raw rows</div></div>';
+      h += '<div class="ingest-preview-split mb12"><div><div class="lbl mb8">Caller sheet (' + num(tr.callerSheet.length) + ')</div>';
+      h += renderIngestSampleTable(["call_id","phone","agent_id","line_count"], tr.callerSheet);
+      h += '</div><div><div class="lbl mb8">Context sheet (' + num(tr.contextSheet.length) + ')</div>';
+      var ctxH = tr.contextSheet[0] ? Object.keys(tr.contextSheet[0]).slice(0,6) : [];
+      h += renderIngestSampleTable(ctxH, tr.contextSheet);
+      h += '</div></div>';
+      h += '<label class="ingest-col-chk"><input type="checkbox" id="ingsaveprof" checked> Save as template for next upload</label>';
+    }
+    h += '<div class="row gap8 mt16" style="justify-content:flex-end">';
+    h += '<button class="btn" data-do="ingest" data-v="back">Back</button>';
+    h += '<button class="btn" data-do="ingest" data-v="review"' + (tr ? "" : " disabled") + '>Review &amp; launch</button></div>';
+  }
+
+  h += '</div>';
+  return h;
+}
+
+function viewIngestReviewModal(m){
+  var tr = m.transform, p = m.profile, sm = tr ? tr.summary : null;
+  var h = '<div class="pad-lg mod-wide">';
+  h += '<div class="spread mb8"><h3 style="font-size:20px;letter-spacing:-.02em">Pre-dial review</h3>' +
+    '<button class="btn ghost sm" data-do="closemod">' + I.x + '</button></div>';
+  if(m.fileName){
+    h += '<p class="mut mb12">File: <b>' + esc(m.fileName) + '</b> · Template: <b>' + esc(p ? p.name : "") + '</b></p>';
+  }
+  if(sm){
+    h += '<div class="ingest-banner mb16"><div class="big">' + num(sm.callerCount) + ' grouped calls</div>';
+    h += '<div class="mut">' + num(sm.rawRows) + ' raw lines · ' + sm.savingsPct + '% dial savings · ' +
+      num(sm.invalidPhone) + ' invalid phone · ' + num(sm.manualRows) + ' manual queue</div></div>';
+    if(sm.invalidPhone) h += '<div class="note warn mb12">' + I.info + '<span>' + num(sm.invalidPhone) + ' rows missing valid phone (excluded from dial queue)</span></div>';
+    if(sm.dedupeRemoved) h += '<div class="note mb12">' + I.info + '<span>' + num(sm.dedupeRemoved) + ' duplicate rows collapsed by dedupe key</span></div>';
+    h += '<div class="lbl mb12">Campaign queue by agent</div><div class="grid2 mb16">';
+    Object.keys(sm.byAgent || {}).forEach(function(aid){
+      var ag = agentById(aid), bx = sm.byAgent[aid];
+      h += '<div class="ingest-agent-card"><div class="n">' + num(bx.calls) + '</div>';
+      h += '<div class="k">' + esc(ag ? ag.name : aid) + ' · ' + num(bx.lines) + ' lines</div></div>';
+    });
+    h += '</div>';
+  }
+  h += '<div class="row gap8 mt8" style="justify-content:flex-end;flex-wrap:wrap">';
+  h += '<button class="btn" data-do="closemod">Cancel</button>';
+  h += '<button class="btn" data-do="ingreview" data-v="dlcaller">Download caller sheet</button>';
+  h += '<button class="btn" data-do="ingreview" data-v="dlcontext">Download context sheet</button>';
+  h += '<button class="btn pri" data-do="ingreview" data-v="approve">Approve &amp; start calling</button></div>';
+  h += '</div>';
+  return h;
+}
+
 function viewModal(){
   var m = S.modal; if(!m) return "";
   var fresh = !S._modalKeep;
@@ -7501,6 +8300,9 @@ function viewModal(){
       '<button class="btn" data-do="closemod">Close</button>' +
       '<button class="btn pri" data-do="usefacts">Use these as a starting draft</button></div></div>';
   }
+
+  if(m.k === "ingest") h += viewIngestModal(m);
+  if(m.k === "ingestReview") h += viewIngestReviewModal(m);
 
   h += '</div></div>';
   return h;
@@ -9337,7 +10139,7 @@ document.addEventListener("change", function(e){
   if(t.getAttribute("data-do") === "stackField"){
     act("stackField", t.type === "checkbox" ? (t.checked ? "1" : "0") : t.value, t);
   }
-  if(t.tagName === "INPUT" && t.type === "file" && (t.getAttribute("data-do") === "upsheet" || t.getAttribute("data-do") === "mcfile")){
+  if(t.tagName === "INPUT" && t.type === "file" && (t.getAttribute("data-do") === "upsheet" || t.getAttribute("data-do") === "mcfile" || t.getAttribute("data-do") === "univsheet" || t.getAttribute("data-do") === "ingfile")){
     act(t.getAttribute("data-do"), t.getAttribute("data-v") || t.value, t);
   }
 });
@@ -9467,6 +10269,7 @@ function loadDemo(){
   parseHash();
   render();
   runCampaign(camp);
+  seedListProfiles();
   return "Demo account loaded.";
 }
 
@@ -10540,6 +11343,187 @@ function act(d, v, el){
 
   if(d === "scriptmode"){ S.scriptMode = v; S.editField = null; render(); return; }
   if(d === "editblocks"){ S.tab.agent = "settings"; S.scriptMode = "blocks"; S.editField = null; render(); return; }
+
+  /* ---------- universal ingest ---------- */
+  if(d === "openingest"){
+    if(!featOn("universal_ingest")){ toast("Universal ingest is off for this account.", "bad"); return; }
+    openIngestModal({ step:0 }); return;
+  }
+  if(d === "ingdemo"){
+    if(!featOn("universal_ingest")){ toast("Universal ingest is off for this account.", "bad"); return; }
+    var demoRows = generateOmtLiteCsv();
+    if(S.route === "settings" && S.tab.set === "lists"){
+      downloadCsv("omt-lite-sample.csv", demoRows);
+      toast("OMT sample CSV downloaded."); return;
+    }
+    var dH = demoRows[0], dData = [];
+    for(var di = 1; di < demoRows.length; di++){
+      var o = {}; dH.forEach(function(c, j){ o[c] = demoRows[di][j]; }); dData.push(o);
+    }
+    var dMatch = matchListProfile(dH);
+    var dProf = dMatch ? JSON.parse(JSON.stringify(dMatch)) : defaultIngestProfile(dH, "omt-lite.csv");
+    openIngestModal({ step:dMatch ? 6 : 1, headers:dH, rows:dData, fileName:"omt-lite.csv", profile:dProf, profileId:dMatch ? dMatch.id : null });
+    if(dMatch && S.modal){ S.modal.transform = runIngestTransform(S.modal); }
+    toast(dMatch ? "Sample loaded · matched " + dMatch.name : "Sample OMT data loaded."); return;
+  }
+  if(d === "univsheet" || d === "ingfile"){
+    if(!featOn("universal_ingest")){ toast("Universal ingest is off for this account.", "bad"); return; }
+    var ufile = el && el.files && el.files[0];
+    if(!ufile){ toast("Choose a file.", "bad"); return; }
+    parseSheetFull(ufile, function(parsed){
+      if(!parsed || !parsed.headers || !parsed.headers.length){ toast("Could not read that file.", "bad"); return; }
+      var uMatch = matchListProfile(parsed.headers);
+      var uProf = uMatch ? JSON.parse(JSON.stringify(uMatch)) : defaultIngestProfile(parsed.headers, parsed.fileName);
+      if(uMatch){
+        openIngestModal({ step:6, headers:parsed.headers, rows:parsed.rows, fileName:parsed.fileName, profile:uProf, profileId:uMatch.id });
+        S.modal.transform = runIngestTransform(S.modal);
+        toast("Matched template: " + uMatch.name, "ok");
+      } else {
+        openIngestModal({ step:1, headers:parsed.headers, rows:parsed.rows, fileName:parsed.fileName, profile:uProf });
+        toast("Loaded " + parsed.fileName + " · set up your template", "ok");
+      }
+    });
+    return;
+  }
+  if(d === "editlistprof" || d === "duplistprof"){
+    var ep = listProfileById(v);
+    if(!ep){ toast("Template not found.", "bad"); return; }
+    var copy = JSON.parse(JSON.stringify(ep));
+    if(d === "duplistprof"){ copy.id = nid("lp"); copy.name = copy.name + " (copy)"; }
+    openIngestModal({ step:1, headers:(copy.headerSignature||[]).map(function(x){ return x; }), rows:[], fileName:copy.sampleFileName, profile:copy, profileId:copy.id });
+    return;
+  }
+  if(d === "rmlistprof"){
+    deleteListProfile(v); render(); toast("Template deleted."); return;
+  }
+  if(d === "ingest"){
+    var im = S.modal;
+    if(!im || im.k !== "ingest") return;
+    syncIngestModalFromDom(im);
+    if(v === "back"){ im.step = Math.max(0, im.step - 1); render(); return; }
+    if(v === "next"){
+      im.step = Math.min(6, im.step + 1);
+      if(im.step === 6) im.transform = runIngestTransform(im);
+      render(); return;
+    }
+    if(v === "preview"){
+      im.step = 6;
+      im.saveProfile = true;
+      im.transform = runIngestTransform(im);
+      render(); return;
+    }
+    if(v === "review"){
+      var saveEl = document.getElementById("ingsaveprof");
+      im.saveProfile = saveEl ? saveEl.checked : true;
+      im.transform = runIngestTransform(im);
+      openIngestReview(im.transform, im.profile, im.fileName);
+      return;
+    }
+    return;
+  }
+  if(d === "ingmode"){
+    if(S.modal && S.modal.profile){ S.modal.profile.mode = v; render(); }
+    return;
+  }
+  if(d === "ingsel"){
+    if(S.modal && S.modal.profile && el) S.modal.profile.phoneColumn = el.value;
+    return;
+  }
+  if(d === "ingrule"){
+    var rm = S.modal;
+    if(!rm || !rm.profile) return;
+    if(!rm.profile.filters || !rm.profile.filters.length) rm.profile.filters = [{ join:"and", rules:[] }];
+    var fg0 = rm.profile.filters[0];
+    if(v === "add"){ fg0.rules.push({ col:(rm.headers||[])[0]||"", op:"eq", value:"" }); render(); return; }
+    var rp = v.split(":");
+    if(rp[0] === "rm"){ fg0.rules.splice(parseInt(rp[1],10),1); render(); return; }
+    if(el){
+      var ri = parseInt(rp[1],10);
+      if(!fg0.rules[ri]) return;
+      if(rp[0] === "col") fg0.rules[ri].col = el.value;
+      if(rp[0] === "op") fg0.rules[ri].op = el.value;
+      if(rp[0] === "val") fg0.rules[ri].value = el.value;
+    }
+    return;
+  }
+  if(d === "ingdedupe"){
+    var dm = S.modal;
+    if(!dm || !dm.profile) return;
+    var dk = dm.profile.dedupeKey || ["phone"];
+    var ix = dk.indexOf(v);
+    if(ix >= 0) dk.splice(ix, 1); else dk.push(v);
+    dm.profile.dedupeKey = dk.length ? dk : ["phone"];
+    return;
+  }
+  if(d === "inggroup"){
+    var gm = S.modal;
+    if(!gm || !gm.profile) return;
+    var gb = gm.profile.groupBy || [];
+    var gix = gb.indexOf(v);
+    if(gix >= 0) gb.splice(gix, 1); else gb.push(v);
+    gm.profile.groupBy = gb;
+    return;
+  }
+  if(d === "ingcaller" || d === "ingcontext"){
+    var cm = S.modal;
+    if(!cm || !cm.profile || !el) return;
+    var arr = d === "ingcaller" ? (cm.profile.callerFields || (cm.profile.callerFields = [])) : (cm.profile.contextFields || (cm.profile.contextFields = []));
+    if(el.checked){
+      if(arr.indexOf(v) < 0) arr.push(v);
+    } else {
+      cm.profile[d === "ingcaller" ? "callerFields" : "contextFields"] = arr.filter(function(x){ return x !== v; });
+    }
+    return;
+  }
+  if(d === "ingroute"){
+    var rsm = S.modal;
+    if(!rsm || !rsm.profile) return;
+    if(!rsm.profile.routes) rsm.profile.routes = [];
+    if(v === "add"){
+      var liveR = DB.agents.filter(function(a){ return a.status === "live"; });
+      rsm.profile.routes.push({ id:nid("rt"), label:"Route " + (rsm.profile.routes.length+1), priority:rsm.profile.routes.length+1, agentId:liveR[0]?liveR[0].id:"", rules:[] });
+      render(); return;
+    }
+    var rparts = v.split(":");
+    if(rparts[0] === "ag" && el){
+      var rti = parseInt(rparts[1],10);
+      if(rsm.profile.routes[rti]) rsm.profile.routes[rti].agentId = el.value;
+      return;
+    }
+    if(rparts[0] === "addrule"){
+      var arti = parseInt(rparts[1],10);
+      if(rsm.profile.routes[arti]){ rsm.profile.routes[arti].rules.push({ col:(rsm.headers||[])[0]||"", op:"eq", value:"" }); render(); }
+      return;
+    }
+    if(el && (rparts[0] === "rcol" || rparts[0] === "rop" || rparts[0] === "rval")){
+      var rri = parseInt(rparts[1],10), rrri = parseInt(rparts[2],10);
+      var rrule = rsm.profile.routes[rri] && rsm.profile.routes[rri].rules[rrri];
+      if(!rrule) return;
+      if(rparts[0] === "rcol") rrule.col = el.value;
+      if(rparts[0] === "rop") rrule.op = el.value;
+      if(rparts[0] === "rval") rrule.value = el.value;
+    }
+    return;
+  }
+  if(d === "ingreview"){
+    var irm = S.modal;
+    if(!irm || irm.k !== "ingestReview" || !irm.transform) return;
+    if(v === "dlcaller"){
+      downloadCsv((irm.fileName || "caller").replace(/\.[^.]+$/,"") + "-caller-sheet.csv", ingestCallerCsvRows(irm.transform));
+      toast("Caller sheet downloaded."); return;
+    }
+    if(v === "dlcontext"){
+      downloadCsv((irm.fileName || "context").replace(/\.[^.]+$/,"") + "-context-sheet.csv", ingestContextCsvRows(irm.transform));
+      toast("Context sheet downloaded."); return;
+    }
+    if(v === "approve"){
+      if(!canRunCampaigns()){ toast("Your role cannot launch campaigns.", "bad"); return; }
+      launchIngestCampaigns(irm.transform, irm.profile, irm.fileName);
+      return;
+    }
+    return;
+  }
+
   if(d === "mcmap"){
     if(S.modal && S.modal.k === "camp"){
       if(!S.modal.map) S.modal.map = {};
@@ -11206,7 +12190,8 @@ function applyIssueToAgent(agent, issue, actionText){
   logIt("Script updated from call review", agent.name + ": " + issue.title);
 }
 
-function simCall(agent, number, campId, isTest){
+function simCall(agent, number, campId, isTest, dialMeta){
+  dialMeta = dialMeta || {};
   var pool = SCRIPTS[agent.domain] || SCRIPTS.other;
   var connected = isTest ? true : Math.random() < 0.62;
   var script = [];
@@ -11271,8 +12256,22 @@ function simCall(agent, number, campId, isTest){
     attempts: [],
     inputs: (function(){
       var map = { contact_id: "C-" + Math.floor(10000 + Math.random()*89999) };
+      if(dialMeta.meta){
+        Object.keys(dialMeta.meta).forEach(function(k){
+          if(k !== "call_id" && k !== "agent_id" && dialMeta.meta[k] != null) map[k] = dialMeta.meta[k];
+        });
+      }
+      if(dialMeta.context && dialMeta.context[0]){
+        Object.keys(dialMeta.context[0]).forEach(function(k){
+          if(k !== "call_id" && k !== "line_id" && k !== "agent_id" && dialMeta.context[0][k] != null && map[k] == null){
+            map[k] = dialMeta.context[0][k];
+          }
+        });
+      }
       ensureIO(agent);
-      agent.ins.forEach(function(inp){ map[inp.key] = inp.sample || sampleFor(inp.key); });
+      agent.ins.forEach(function(inp){
+        if(map[inp.key] == null) map[inp.key] = inp.sample || sampleFor(inp.key);
+      });
       return map;
     })(),
     gateResult: "cleared"
@@ -11373,8 +12372,15 @@ function runCampaign(camp){
     if(!agent){ camp.status = "paused"; clearInterval(CAMP_TIMERS[camp.id]); delete CAMP_TIMERS[camp.id]; return; }
 
     var needDetail = S.route === "calls" || (S.route === "campaigns" && S.sub === camp.id);
+    var dialRow = null;
+    if(camp.dialRows && camp.dialRows.length){
+      dialRow = camp.dialRows[camp.dialIdx % camp.dialRows.length];
+      camp.dialIdx = (camp.dialIdx || 0) + 1;
+    }
+    var dialNum = dialRow ? formatDialPhone(dialRow.phone) : fakeNum();
+    var dialMeta = dialRow ? { meta:dialRow.meta, context:dialRow.context } : null;
     if(needDetail && Math.random() < 0.4){
-      var c = simCall(agent, fakeNum(), camp.id, false);
+      var c = simCall(agent, dialNum, camp.id, false, dialMeta);
       camp.done++;
       if(c.connected){
         camp.answered++;
