@@ -7272,6 +7272,7 @@ function viewSettings(){
   var tab = S.tab.set || "org";
   var h = '<div class="ph"><h2>Settings</h2></div><div class="tabs">';
   SET_TABS.forEach(function(t){
+    if(t[0] === "lists" && !featOn("universal_ingest")) return;
     if(t[0] === "addons" && !enabledAddons(currentTenant() || { features:{}, addonCfg:{} }).length && !currentTenant()){
       /* still show Add-ons tab so they can see locked state */
     }
